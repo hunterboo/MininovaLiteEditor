@@ -1,0 +1,17 @@
+MININOVA EDITOR LITE v0.7  (phase 1 : recevoir et visualiser les patchs)
+=======================================================================
+Installation : dézippez le dossier MininovaEditorLite où vous voulez, lancez MininovaEditorLite.exe.
+(Windows SmartScreen peut avertir : programme non signé -> "Informations complémentaires" > "Exécuter quand même".)
+
+Fonctionnement
+- Les patchs sont stockés dans %APPDATA%\MininovaProto\MininovaPatchs.json : le MÊME fichier que le VST et le device Max.
+  Un dump reçu ici met donc aussi à jour les noms du VST / device.
+- Recevoir un dump : choisissez l'entrée et la sortie MIDI du Mininova, cliquez "Recevoir un dump",
+  puis lancez le Dump All sur le synthé. Fermez MIDI-OX et tout autre programme qui occupe le port MIDI.
+- Importer .syx : ouvre un fichier de dump existant (ex. Mininova.syx).
+- Exporter .syx : écrit tous les patchs connus en un fichier .syx.
+- "Lire le patch courant" est EXPÉRIMENTAL (séquence issue d'un projet communautaire, non vérifiée).
+
+Avertissement
+- Lecture seule dans cette version. Les valeurs marquées "?" ont un mapping à valider.
+- L'application ne modifie jamais le synthé.

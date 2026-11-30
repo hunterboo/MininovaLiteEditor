@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mininova Editor Lite</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<aside id="side">
+  <h1>Mininova <span>Editor Lite</span></h1>
+  <section class="box">
+    <h2>MIDI</h2>
+    <label>Entrée <select id="midiIn"></select></label>
+    <label>Sortie <select id="midiOut"></select></label>
+    <div id="midiState" class="hint">MIDI : initialisation…</div>
+    <label class="chk"><input type="checkbox" id="follow" checked> Suivre le patch choisi sur le synthé</label>
+    <div id="lastMsg" class="hint"></div>
+  </section>
+  <section class="box">
+    <h2>Patchs</h2>
+    <button id="btnReceive">Recevoir un dump (attente)</button>
+    <div class="hint" id="recvHint">Lancez « Dump All » depuis le Mininova (menu Dump / Sysex), puis cliquez ici avant. Les patchs arrivent seuls.</div>
+    <div class="row"><button id="btnImport">Importer .syx</button><button id="btnExport">Exporter .syx</button></div>
+    <div class="row"><button id="btnUpdate" class="warnbtn" title="ÉCRIT le patch sélectionné dans sa mémoire du synthé (même emplacement). Le patch précédent du synthé est remplacé.">Update Patch</button><button id="btnUpdateAll" class="warnbtn" title="ÉCRIT les patchs de l'application dans les mémoires du synthé (tous ceux présents dans le JSON).">Update All Patches</button></div>
+    <button id="btnDup" class="ghost" title="Copie le patch sélectionné du JSON vers un autre emplacement du JSON (le synthé n'est pas touché ; utilisez ensuite Update Patch).">Dupliquer le patch vers…</button>
+    <button id="btnSend" class="ghost" title="Envoie le patch sélectionné dans la mémoire tampon du synthé (patch courant). Rien n'est écrit dans les mémoires du synthé.">Envoyer au synthé (tampon, sans écraser)</button>
+    <button id="btnCurrent" class="ghost" title="Expérimental : demande au synthé le patch actuellement joué">Lire le patch courant (expérimental)</button>
+    <div id="storeState" class="hint"></div>
+  </section>
+  <section class="box grow">
+    <div id="banks"></div>
+    <input id="search" type="search" placeholder="Rechercher un patch…">
+    <ul id="list"></ul>
+  </section>
+</aside>
+<main>
+  <header id="head">
+    <button id="btnRevert" class="ghost" title="Annule toutes les modifications de ce patch faites depuis le lancement de l'application">↶ Rétablir</button>
+    <div id="pname">—</div><div id="pnum"></div>
+    <div id="pinfo" class="hint"></div>
+    <div id="dumpInfo"></div>
+  </header>
+  <nav id="tabs"></nav>
+  <div id="panel"></div>
+  <footer id="foot">Lecture seule pour l'instant · valeurs « ? » = mapping encore à valider</footer>
+</main>
+<script src="params.js"></script>
+<script src="codec.js"></script>
+<script src="app.js"></script>
+<div id="modal" hidden><div class="mbox"><div id="mtext"></div><input id="mInput" hidden autocomplete="off"><div class="mbtn"><button id="mOk">OK</button><button id="mCancel" class="ghost">Annuler</button></div></div></div>
+</body></html>
