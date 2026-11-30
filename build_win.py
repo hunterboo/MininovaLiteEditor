@@ -61,13 +61,19 @@ def run(cmd):
 
 
 def package_app():
-    if not (ROOT / "node_modules" / ".bin").exists():
-        sys.exit("node_modules absent : lancez d'abord `npm install`.")
+    pkg_dir = ROOT / "node_modules" / "electron-packager"
+    cli = next((p for p in (pkg_dir / "cli.js", pkg_dir / "bin" / "cli.js") if p.exists()), None)
+    if not cli:
+        sys.exit("electron-packager introuvable dans node_modules (lancez d'abord `npm install`) "
+                  f"ou point d'entree CLI deplace : cherchez cli.js dans {pkg_dir}")
     out_dir = DIST / "pack"
     if out_dir.exists():
         shutil.rmtree(out_dir)
+    # On appelle directement le cli.js via node plutot que le shim node_modules/.bin
+    # (sur Windows c'est un .cmd, pas un .exe : subprocess ne peut l'executer sans
+    # passer par un shell, ce qui pose d'autres problemes de parsing des arguments).
     cmd = [
-        str(ROOT / "node_modules" / ".bin" / "electron-packager"),
+        "node", str(cli),
         ".", APP_NAME,
         "--platform=win32", "--arch=x64",
         f"--electron-version={ELECTRON_VERSION}",
