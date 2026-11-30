@@ -60,12 +60,30 @@ def run(cmd):
     subprocess.run(cmd, cwd=ROOT, check=True)
 
 
+def resolve_bin(pkg_name):
+    """Chemin du script CLI d'un package npm, lu depuis son propre package.json
+    (champ "bin"), pour ne pas dependre d'un chemin suppose qui varie selon
+    les versions ou qui differe entre node_modules/.bin (shim .cmd sous
+    Windows, inutilisable directement par subprocess) et le vrai fichier JS."""
+    pkg_dir = ROOT / "node_modules" / pkg_name
+    manifest = pkg_dir / "package.json"
+    if not manifest.exists():
+        sys.exit(f"{pkg_name} introuvable dans node_modules : lancez d'abord `npm install`.")
+    bin_field = json.loads(manifest.read_text(encoding="utf-8")).get("bin")
+    if isinstance(bin_field, dict):
+        bin_rel = bin_field.get(pkg_name) or next(iter(bin_field.values()))
+    elif isinstance(bin_field, str):
+        bin_rel = bin_field
+    else:
+        sys.exit(f"{pkg_name} : pas de champ \"bin\" dans son package.json.")
+    cli = pkg_dir / bin_rel
+    if not cli.exists():
+        sys.exit(f"{pkg_name} : fichier CLI introuvable ({cli}).")
+    return cli
+
+
 def package_app():
-    pkg_dir = ROOT / "node_modules" / "electron-packager"
-    cli = next((p for p in (pkg_dir / "cli.js", pkg_dir / "bin" / "cli.js") if p.exists()), None)
-    if not cli:
-        sys.exit("electron-packager introuvable dans node_modules (lancez d'abord `npm install`) "
-                  f"ou point d'entree CLI deplace : cherchez cli.js dans {pkg_dir}")
+    cli = resolve_bin("electron-packager")
     out_dir = DIST / "pack"
     if out_dir.exists():
         shutil.rmtree(out_dir)
