@@ -3,6 +3,7 @@
 
 A Windows (Electron-based) replacement application for the original Novation Mininova Editor.
 Available in both French and English.
+Download Release and Launch MininovaEditorLite.exe => https://github.com/hunterboo/MininovaLiteEditor/releases/tag/0.20
 
 # Usage
 
