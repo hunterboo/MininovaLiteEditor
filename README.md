@@ -66,7 +66,7 @@ enregistrés restent compatibles. Seul l'affichage (onglets, titres de section, 
 traduit, via `renderer/i18n.js` ; voir son en-tête pour le détail.
 
 ## Avertissement
-Ce projet a été majoritairement réalisé avec l'aide de Claude IA. Je travaille dans les projets informatiques mais je suis un mauvais développeur, vous êtes donc invité à êtyre prudent dans votre utilisation de cet outil.
+Ce projet a été majoritairement réalisé avec l'aide de Claude IA. Je travaille dans les projets informatiques mais je suis un mauvais développeur, vous êtes donc invité à être prudent dans votre utilisation de cet outil.
 
 ## Build Windows
 
