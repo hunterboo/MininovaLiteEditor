@@ -1,3 +1,40 @@
+# English Version
+# Mininova Editor Lite
+
+A Windows (Electron-based) replacement application for the original Novation Mininova Editor.
+Available in both French and English.
+
+# Usage
+
+This application is designed for working with Mininova presets.
+It requires an initial export of all presets (syx format) to ensure their parameters are saved.
+It is not intended for use within a DAW.
+
+## Features (v0.18)
+- Receives synth dumps (SysEx); supports .syx file import/export.
+- Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\MininovaProto\MininovaPatchs.json`
+- Decodes 504 parameters per patch (from 526-byte SysEx format); all are displayed and editable.
+- "Update Patch" / "Update All Patches" functions (based on the JSON data).
+- Patch duplication and "revert" (undo) functionality.
+- Tracks the currently selected patch on the synthesizer.
+- Sends data to the synth's edit buffer (without overwriting stored patches).
+
+## Structure
+- `main.js`: Main Electron process (handles windows, IPC, and disk/MIDI access).
+- `preload.js`: IPC bridge between the renderer and the main process.
+- `renderer/app.js`: UI logic.
+- `renderer/codec.js`: SysEx encoding/decoding (validated for 384/384 round-trip).
+- `renderer/params.js`: Parameter table (offsets, bits, and ranges) for the Mininova format.
+- `renderer/index.html`, `renderer/style.css`: User interface.
+- 2 language interface (En/Fr) with selector
+
+## Warning
+  This is a vibe code application made with Claude AI. I'm an IT worker but a quite bad developper so stay careful when using the solution.
+
+Packaged version for Windows: Built using Electron 33 (packaged manually via a build script—not included here; source code only).
+
+------------------------------------------------------------------------------------------------------------------------------------------
+# Version Française
 # Mininova Editor Lite
 
 Application Windows (Electron) de remplacement pour le Novation Mininova Editor d'origine.
@@ -27,4 +64,8 @@ Le fichier `MininovaPatchs.json` garde ses clés structurelles en français (`Os
 enregistrés restent compatibles. Seul l'affichage (onglets, titres de section, boutons, messages) est
 traduit, via `renderer/i18n.js` ; voir son en-tête pour le détail.
 
+## Avertissement
+Ce projet a été majoritairement réalisé avec l'aide de Claude IA. Je travaille dans les projets informatiques mais je suis un mauvais développeur, vous êtes donc invité à êtyre prudent dans votre utilisation de cet outil.
+
 Version packagée pour Windows : build Electron 33 (packaging manuel via un script de build, non inclus ici — code source uniquement).
+
