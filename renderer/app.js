@@ -42,11 +42,10 @@ const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 // ---------------------------------------------------------------- stockage
 const store = { patches: {}, current: null, lastDump: null };       // patches[key] = {name, raw:Uint8Array}
 let storePath = '';
-const JSON_AIDE = "Fichier lisible et modifiable. Les valeurs sont celles affichées dans l'éditeur ; les listes se règlent par leur nom exact (ou par leur numéro). « Octets non décodés » regroupe des bits que l'application ne sait pas interpréter : ne pas les modifier. L'application relit ce fichier au démarrage.";
 function storeJson() {
   const keys = Object.keys(store.patches).sort();
   const patches = {}; for (const k of keys) patches[k] = Codec.toObj(store.patches[k].raw);
-  return JSON.stringify({ version: 2, lastDump: store.lastDump, count: keys.length, aide: JSON_AIDE, patches }, null, 2);
+  return JSON.stringify({ version: 2, lastDump: store.lastDump, count: keys.length, aide: I18N.jsonAide(), patches }, null, 2);
 }
 let loadWarn = [];
 function loadStoreJson(text) {
@@ -62,9 +61,10 @@ function loadStoreJson(text) {
   return n;
 }
 async function persist() {
-  if (!window.api) { $('#storeState').textContent = 'Mode navigateur : pas de sauvegarde disque.'; return; }
+  const M = I18N.M();
+  if (!window.api) { $('#storeState').textContent = M.storeBrowserOnly(); return; }
   const r = await window.api.writeStore(storeJson());
-  $('#storeState').textContent = r.ok ? `Enregistré : ${Object.keys(store.patches).length} patchs → ${r.path}` : 'Échec de l\'enregistrement : ' + r.error;
+  $('#storeState').textContent = r.ok ? M.storeSaved(Object.keys(store.patches).length, r.path) : M.storeSaveFailed(r.error);
 }
 let saveTimer = null; const persistSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 1200); };
 
@@ -85,8 +85,8 @@ function valText(p, v) {
 }
 let synthKey = null, lastSlot = null, synthBank = 0;
 function dumpInfo() {
-  const t = store.lastDump ? new Date(store.lastDump) : null;
-  $('#dumpInfo').textContent = t && !isNaN(t) ? 'Date du dump : ' + t.toLocaleString('fr-FR') + (Date.now() - t > 864e5 ? ' (plus de 24 h)' : '') : 'Date du dump : inconnue';
+  const t = store.lastDump ? new Date(store.lastDump) : null, M = I18N.M();
+  $('#dumpInfo').textContent = t && !isNaN(t) ? M.dumpDate(t.toLocaleString(M.localeTag), Date.now() - t > 864e5) : M.dumpDateUnknown();
 }
 function patchOf(key) { return key === 'CUR' ? store.current : store.patches[key]; }
 
@@ -198,12 +198,12 @@ function control(p, d) {
     c.onwheel = ev => { ev.preventDefault(); editParam(p, Codec.get(p, d) + (ev.deltaY < 0 ? 1 : -1) * (ev.shiftKey ? 1 : Math.max(1, Math.round((hi - lo) / 64)))); };
     upd = k.upd;
   }
-  const base = upd; upd = () => { base(); c.title = `${p.id} · octet ${p.enc.b} = ${d[p.enc.b]}${p.ok ? '' : ' — mapping à valider'}`; };
+  const base = upd; upd = () => { base(); c.title = I18N.M().ctlTitle(p.id, p.enc.b, d[p.enc.b], p.ok); };
   if (!p.ok) c.classList.add('q');
   ctls.push(upd); upd(); return c;
 }
 function matrix(d) {
-  const t = el('table', 'mm'), h = el('tr'); for (const x of ['#', 'Source 1', 'Source 2', 'Anim', 'Profondeur', 'Destination']) h.append(el('th', '', x)); t.append(h);
+  const t = el('table', 'mm'), h = el('tr'); for (const x of ['#', 'Source 1', 'Source 2', 'Anim', 'Profondeur', 'Destination']) h.append(el('th', '', I18N.tr(x))); t.append(h);
   for (let i = 1; i <= 20; i++) {
     const g = k => byId[`mod-${i}-${k}`], r = el('tr');
     const s1 = enumSelect(g('src-1'), d), s2 = enumSelect(g('src-2'), d), an = enumSelect(g('anim'), d), de = enumSelect(g('dest'), d);
@@ -216,18 +216,18 @@ function matrix(d) {
     const upd = () => { s1.upd(); s2.upd(); an.upd(); de.upd(); const v = Codec.get(dp, d); if (document.activeElement !== inp) inp.value = String(v); r.classList.toggle('off', !v); };
     ctls.push(upd); upd(); t.append(r);
   }
-  const s = el('div', 'sec'); s.append(el('h3', '', 'Matrice de modulation'), t); return s;
+  const s = el('div', 'sec'); s.append(el('h3', '', I18N.tr('Matrice de modulation')), t); return s;
 }
 
 // ---------------------------------------------------------------- affichage
 let curKey = null, curTab = VIEWS[0].name, curBank = 0;
 function renderTabs() {
   const n = $('#tabs'); n.textContent = '';
-  for (const t of VIEWS) { const b = el('button', t.name === curTab ? 'act' : '', t.name); b.onclick = () => { curTab = t.name; renderTabs(); renderPanel(); }; n.append(b); }
+  for (const t of VIEWS) { const b = el('button', t.name === curTab ? 'act' : '', I18N.tr(t.name)); b.onclick = () => { curTab = t.name; renderTabs(); renderPanel(); }; n.append(b); }
 }
 function renderPanel() {
   const n = $('#panel'); n.textContent = ''; ctls = [];
-  const pt = curKey && patchOf(curKey); if (!pt) { n.append(el('div', 'hint', 'Aucun patch sélectionné. Recevez un dump du Mininova ou importez un fichier .syx.')); return; }
+  const pt = curKey && patchOf(curKey); if (!pt) { n.append(el('div', 'hint', I18N.M().noPatchSelected())); return; }
   const d = pt.raw, view = VIEWS.find(v => v.name === curTab) || VIEWS[0];
   for (const row of view.rows) {
     if (row.grid) {
@@ -235,7 +235,7 @@ function renderPanel() {
       for (const [k, c, w, r, h, t] of row.grid) {
         let node;
         if (k === 'Matrice:') node = matrix(d);
-        else { const sd = secByKey[k]; if (!sd) continue; node = el('div', 'sec'); const g = el('div', 'grid'); node.append(el('h3', '', sd.title)); for (const id of sd.ids) g.append(control(byId[id], d)); node.append(g); }
+        else { const sd = secByKey[k]; if (!sd) continue; node = el('div', 'sec'); const g = el('div', 'grid'); node.append(el('h3', '', I18N.tr(sd.title))); for (const id of sd.ids) g.append(control(byId[id], d)); node.append(g); }
         node.dataset.t = t; node.dataset.w = w; node.style.gridColumn = `${c} / span ${w}`; node.style.gridRow = `${r} / span ${h}`; gc.append(node);
       }
       n.append(gc); continue;
@@ -244,19 +244,19 @@ function renderPanel() {
     for (const k of row.secs) {
       if (k === 'Matrice:') { r.append(matrix(d)); continue; }
       const s = secByKey[k]; if (!s) continue;
-      const sec = el('div', 'sec' + ((row.even || []).includes(k) ? ' ev' : '')), g = el('div', 'grid'); sec.dataset.t = typeOf(k); sec.append(el('h3', '', s.title));
+      const sec = el('div', 'sec' + ((row.even || []).includes(k) ? ' ev' : '')), g = el('div', 'grid'); sec.dataset.t = typeOf(k); sec.append(el('h3', '', I18N.tr(s.title)));
       for (const id of s.ids) g.append(control(byId[id], d)); sec.append(g); r.append(sec);
     }
     n.append(r);
   }
 }
 function renderHead() {
-  const pt = curKey && patchOf(curKey); updateRevert();
-  $('#pname').textContent = pt ? (pt.name || '(sans nom)') : '—';
-  $('#pnum').textContent = !curKey ? '' : curKey === 'CUR' ? 'Patch courant' : curKey;
+  const pt = curKey && patchOf(curKey); updateRevert(); const M = I18N.M();
+  $('#pname').textContent = pt ? (pt.name || M.noName()) : '—';
+  $('#pnum').textContent = !curKey ? '' : curKey === 'CUR' ? M.currentPatch() : curKey;
   const bad = P.filter(p => !p.ok).length;
-  $('#pinfo').textContent = pt ? `${P.length} paramètres lus · ${bad} à valider` : '';
-  $('#foot').textContent = `v${APP_VERSION} · Édition : cliquer-glisser / molette sur un potard, listes déroulantes · envoi vers le synthé : tampon d'édition uniquement · ${P.length} paramètres décodés, ${bad} à valider · Tempo et Spectrum Resample : non stockés dans le patch · quelques octets inconnus conservés tels quels`;
+  $('#pinfo').textContent = pt ? M.paramsRead(P.length, bad) : '';
+  $('#foot').textContent = M.footer(APP_VERSION, P.length, bad);
 }
 function renderBanks() {
   const n = $('#banks'); n.textContent = '';
@@ -279,18 +279,18 @@ function refreshAll() { renderBanks(); renderList(); renderHead(); renderPanel()
 let midi = null, inPort = null, outPort = null, recv = { on: false, n: 0, timer: null }, buf = [];
 function setRecvHint(t) { $('#recvHint').textContent = t; }
 function finishRecv() {
-  recv.on = false; $('#btnReceive').classList.remove('on'); $('#btnReceive').textContent = 'Recevoir un dump (attente)';
-  setRecvHint(`Réception terminée : ${recv.n} patch(s).`); refreshAll(); persist();
+  recv.on = false; $('#btnReceive').classList.remove('on'); $('#btnReceive').textContent = I18N.S().btnReceiveIdle;
+  setRecvHint(I18N.M().receptionDone(recv.n)); refreshAll(); persist();
 }
 function onChannelMsg(d) {
-  const st = d[0] & 0xF0, lm = $('#lastMsg');
+  const st = d[0] & 0xF0, lm = $('#lastMsg'), M = I18N.M();
   if (st === 0xB0) {
-    if (d[1] === 0 || d[1] === 32) { if (d[2] <= 2) synthBank = d[2]; lm.textContent = `Synthé : Bank Select CC${d[1]} = ${d[2]} → banque ${BANKS[synthBank]} (correspondance non vérifiée)`; return; }
+    if (d[1] === 0 || d[1] === 32) { if (d[2] <= 2) synthBank = d[2]; lm.textContent = M.synthBankSelect(d[1], d[2], BANKS[synthBank]); return; }
     return;
   }
   if (st !== 0xC0) return;
   const key = BANKS[synthBank] + String(d[1]).padStart(3, '0'); synthKey = key;
-  lm.textContent = `Synthé : Program Change ${d[1]} → ${key}`;
+  lm.textContent = M.synthProgramChange(d[1], key);
   if (!$('#follow').checked || !store.patches[key]) return;
   if (curBank !== synthBank) { curBank = synthBank; renderBanks(); renderList(); }
   selectKey(key); const li = document.querySelector(`#list li[data-key="${key}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
@@ -303,12 +303,13 @@ function onMidi(ev) {
   const msg = Uint8Array.from(buf); buf = [];
   const n = addMessages([msg]); if (!n) return;
   const cls = classify(msg); if (cls && cls.kind === 'stored') { store.lastDump = new Date().toISOString(); dumpInfo(); }
-  recv.n++; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = `Réception… ${recv.n}`;
-  setRecvHint(`${recv.n} patch(s) reçu(s)…`); clearTimeout(recv.timer); recv.timer = setTimeout(finishRecv, 2500);
+  const M = I18N.M();
+  recv.n++; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = M.receiving(recv.n);
+  setRecvHint(M.receivedN(recv.n)); clearTimeout(recv.timer); recv.timer = setTimeout(finishRecv, 2500);
   if (recv.n % 16 === 0) { renderBanks(); renderList(); }
 }
 function fillPorts() {
-  const fill = (sel, ports, saved) => { sel.textContent = ''; sel.append(new Option('(aucun)', '')); for (const p of ports.values()) sel.append(new Option(p.name, p.id)); const hit = [...ports.values()].find(p => p.id === saved) || [...ports.values()].find(p => /nova/i.test(p.name)); if (hit) sel.value = hit.id; };
+  const fill = (sel, ports, saved) => { sel.textContent = ''; sel.append(new Option(I18N.M().none(), '')); for (const p of ports.values()) sel.append(new Option(p.name, p.id)); const hit = [...ports.values()].find(p => p.id === saved) || [...ports.values()].find(p => /nova/i.test(p.name)); if (hit) sel.value = hit.id; };
   const g = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   fill($('#midiIn'), midi.inputs, g('mn.in')); fill($('#midiOut'), midi.outputs, g('mn.out')); bindPorts();
 }
@@ -317,34 +318,34 @@ function bindPorts() {
   inPort = midi.inputs.get($('#midiIn').value) || null; outPort = midi.outputs.get($('#midiOut').value) || null;
   if (inPort) inPort.onmidimessage = onMidi;
   try { localStorage.setItem('mn.in', $('#midiIn').value); localStorage.setItem('mn.out', $('#midiOut').value); } catch (e) {}
-  $('#midiState').textContent = `MIDI SysEx actif · entrée : ${inPort ? inPort.name : '—'} · sortie : ${outPort ? outPort.name : '—'}`;
+  $('#midiState').textContent = I18N.M().midiActive(inPort ? inPort.name : '—', outPort ? outPort.name : '—');
 }
 async function initMidi() {
-  if (!navigator.requestMIDIAccess) { $('#midiState').textContent = 'Web MIDI indisponible.'; return; }
-  try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { $('#midiState').textContent = 'Accès MIDI refusé : ' + e.message; return; }
+  if (!navigator.requestMIDIAccess) { $('#midiState').textContent = I18N.M().midiUnavailable(); return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { $('#midiState').textContent = I18N.M().midiDenied(e.message); return; }
   midi.onstatechange = fillPorts; fillPorts();
   $('#midiIn').onchange = $('#midiOut').onchange = bindPorts;
 }
 const send = bytes => { if (outPort) outPort.send(bytes); };
 const sx = v => [0xF0, 0x00, 0x20, 0x29, 0x03, 0x01, ...v, 0xF7];
 function readCurrent() {   // sequence reprise du depot de reference (communautaire, non verifiee)
-  if (!outPort) { setRecvHint('Choisissez d\'abord une sortie MIDI.'); return; }
+  if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
   send(sx([0x7F, 0x62, 0x01, 0, 0, 0, 0]));
   setTimeout(() => send(sx([0x7F, 0x60, 0x21, 0, 0, 0, 0])), 1000);
   setTimeout(() => send([0xB0, 99, 63, 0xB0, 98, 0, 0xB0, 6, 1]), 2000);
   setTimeout(() => send(sx([0x7F, 0x40, 0, 0, 0, 0, 0])), 3000);
-  setRecvHint('Demande envoyée (3 s). Si rien n\'arrive, utilisez le dump depuis le synthé.');
+  setRecvHint(I18N.M().requestSent());
 }
 
 // Phase 2 (test) : envoi du patch selectionne comme "patch courant" (meme format que le dump 7F 00 00 recu du synthe).
 // N'ecrit PAS dans une memoire du synthe : seul le tampon d'edition est remplace ; un changement de patch sur le synthe l'efface.
 function sendCurrent() {
-  const pt = curKey && patchOf(curKey);
-  if (!pt) { setRecvHint('Sélectionnez d\'abord un patch.'); return; }
-  if (!outPort) { setRecvHint('Choisissez d\'abord une sortie MIDI.'); return; }
+  const pt = curKey && patchOf(curKey), M = I18N.M();
+  if (!pt) { setRecvHint(M.selectPatchFirst()); return; }
+  if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
   const m = Array.from(pt.raw); m[7] = 0; m[8] = 0; m[11] = 0; m[12] = 0;
   send(m);
-  setRecvHint(`Envoyé : ${pt.name} → tampon du synthé (non sauvegardé). Écoutez-le, puis sélectionnez un autre patch sur le synthé pour l'effacer.`);
+  setRecvHint(M.sentToBuffer(pt.name));
 }
 
 // ---- Update : ecriture des patchs dans les memoires du synthe (message "stocke" 7F 01 01 09 04 banque numero, tel que renvoye par un Dump All)
@@ -360,22 +361,23 @@ function askDialog(text, inputDefault) {   // sans champ : true/false ; avec cha
 }
 const askConfirm = text => askDialog(text);
 async function duplicatePatch() {
-  const src = curKey; if (!src || src === 'CUR' || !store.patches[src]) { setRecvHint('Sélectionnez d\'abord un patch d\'une banque.'); return; }
+  const M = I18N.M();
+  const src = curKey; if (!src || src === 'CUR' || !store.patches[src]) { setRecvHint(M.selectBankPatchFirst()); return; }
   const sm = src.match(/^([ABC])(\d+)$/), next = sm[1] + String(Math.min(127, +sm[2] + 1)).padStart(3, '0');
-  const ans = await askDialog(`Dupliquer ${src} · ${store.patches[src].name}\nvers quel emplacement du JSON ? (ex : ${next})`, next); if (ans === null) return;
+  const ans = await askDialog(M.duplicateAsk(src, store.patches[src].name, next), next); if (ans === null) return;
   const m = String(ans).trim().toUpperCase().match(/^([ABC])(\d{1,3})$/);
-  if (!m || +m[2] > 127) { setRecvHint('Emplacement invalide : saisissez une banque A, B ou C et un numéro de 0 à 127 (ex : A004).'); return; }
-  const dst = m[1] + String(+m[2]).padStart(3, '0'); if (dst === src) { setRecvHint('Source et destination identiques.'); return; }
-  if (store.patches[dst] && !await askConfirm(`${dst} · ${store.patches[dst].name} sera remplacé par une copie de ${src} · ${store.patches[src].name}.\n(Le bouton « Rétablir » permettra de revenir en arrière tant que l'application reste ouverte.)\nContinuer ?`)) return;
+  if (!m || +m[2] > 127) { setRecvHint(M.invalidSlot()); return; }
+  const dst = m[1] + String(+m[2]).padStart(3, '0'); if (dst === src) { setRecvHint(M.sameSrcDst()); return; }
+  if (store.patches[dst] && !await askConfirm(M.duplicateConfirm(dst, store.patches[dst].name, src, store.patches[src].name))) return;
   const raw = Uint8Array.from(store.patches[src].raw); raw[11] = BANKS.indexOf(m[1]) + 1; raw[12] = +m[2];
   if (store.patches[dst] && !orig[dst]) orig[dst] = Uint8Array.from(store.patches[dst].raw);
   store.patches[dst] = { name: Codec.nameOf(raw), raw };
   curBank = BANKS.indexOf(m[1]); renderBanks(); renderList(); selectKey(dst); persistSoon();
   const li = document.querySelector(`#list li[data-key="${dst}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
-  setRecvHint(`${src} dupliqué vers ${dst} (JSON uniquement). Utilisez Update Patch pour l'écrire dans le synthé.`);
+  setRecvHint(M.duplicateDone(src, dst));
 }
 const dumpAgeText = () => {
-  if (!store.lastDump || isNaN(new Date(store.lastDump))) return 'aucun dump du synthé n\'est enregistré';
+  if (!store.lastDump || isNaN(new Date(store.lastDump))) return I18N.M().noDumpRecorded();
   return null;
 };
 async function dumpTooOld() {   // true si le dernier dump a plus de 24 h (ou est inconnu)
@@ -387,54 +389,66 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SEND_GAP_MS = 250;   // pause entre deux patchs (ecriture en memoire du synthe)
 async function updatePatch() {
   if (sending) return;
-  if (!curKey || curKey === 'CUR' || !store.patches[curKey]) { setRecvHint('Sélectionnez un patch d\'une banque (pas le patch courant).'); return; }
-  if (!outPort) { setRecvHint('Choisissez d\'abord une sortie MIDI.'); return; }
+  const M = I18N.M();
+  if (!curKey || curKey === 'CUR' || !store.patches[curKey]) { setRecvHint(M.selectBankNotCurrent()); return; }
+  if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
   if (await dumpTooOld()) {
-    const why = dumpAgeText() || 'votre dernier dump date de plus de 24 heures';
-    if (!await askConfirm(`Attention : ${why}.\nÊtes-vous sûr de vouloir envoyer ce patch au synthé ?\n\n${curKey} · ${store.patches[curKey].name}`)) return;
+    const why = dumpAgeText() || M.dumpOver24h();
+    if (!await askConfirm(M.confirmSendOne(why, curKey, store.patches[curKey].name))) return;
   }
   const pt = store.patches[curKey]; send(Array.from(pt.raw));
-  setRecvHint(`Écrit dans le synthé : ${curKey} · ${pt.name}. Changez de patch sur le synthé puis revenez dessus pour vérifier.`);
+  setRecvHint(M.writtenToSynth(curKey, pt.name));
 }
 async function updateAll() {
   if (sending) { cancelSend = true; return; }
+  const M = I18N.M();
   const keys = Object.keys(store.patches).sort(); if (!keys.length) return;
-  if (!outPort) { setRecvHint('Choisissez d\'abord une sortie MIDI.'); return; }
+  if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
   const old = await dumpTooOld();
-  const why = old ? `Attention : ${dumpAgeText() || 'votre dernier dump date de plus de 24 heures'}.\n` : '';
-  if (!await askConfirm(`${why}Cette opération ÉCRIT ${keys.length} patchs dans les mémoires du synthé (durée ≈ ${Math.ceil(keys.length * SEND_GAP_MS / 1000)} s) et remplace tout son contenu.\nÊtes-vous sûr de vouloir continuer ?`)) return;
+  const why = old ? M.warningPrefix(dumpAgeText() || M.dumpOver24h()) : '';
+  if (!await askConfirm(M.confirmSendAll(why, keys.length, Math.ceil(keys.length * SEND_GAP_MS / 1000)))) return;
   sending = true; cancelSend = false; const b = $('#btnUpdateAll'), label = b.textContent; b.classList.add('on');
   let i = 0;
   for (const k of keys) {
     if (cancelSend) break;
     send(Array.from(store.patches[k].raw)); i++;
-    b.textContent = `Envoi… ${i}/${keys.length} (cliquer = arrêter)`; setRecvHint(`Écriture dans le synthé : ${k} · ${store.patches[k].name}`);
+    b.textContent = M.sendingProgress(i, keys.length); setRecvHint(M.writingToSynth(k, store.patches[k].name));
     await sleep(SEND_GAP_MS);
   }
   sending = false; b.classList.remove('on'); b.textContent = label;
-  setRecvHint(cancelSend ? `Envoi interrompu après ${i} patch(s).` : `Terminé : ${i} patch(s) envoyé(s). Pour vérifier, refaites un « Dump All » et comparez.`);
+  setRecvHint(cancelSend ? M.sendCancelled(i) : M.sendAllDone(i));
 }
 
 // ---------------------------------------------------------------- fichiers
 async function importSyx() {
-  let name, data;
-  if (window.api) { const r = await window.api.openSyx(); if (!r.ok) return; name = r.name; data = new Uint8Array(r.data); }
-  else { data = await new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.onchange = async () => res(i.files[0] ? new Uint8Array(await i.files[0].arrayBuffer()) : null); i.click(); }); if (!data) return; name = 'fichier'; }
-  const n = addMessages(splitSyx(data)); setRecvHint(`${name} : ${n} patch(s) importé(s).`);
+  let name, data; const M = I18N.M();
+  if (window.api) { const r = await window.api.openSyx(I18N.getLang()); if (!r.ok) return; name = r.name; data = new Uint8Array(r.data); }
+  else { data = await new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.onchange = async () => res(i.files[0] ? new Uint8Array(await i.files[0].arrayBuffer()) : null); i.click(); }); if (!data) return; name = M.browserFile(); }
+  const n = addMessages(splitSyx(data)); setRecvHint(M.importedN(name, n));
   if (n && !curKey) selectKey(Object.keys(store.patches).sort()[0]); refreshAll(); persist();
 }
 async function exportSyx() {
   const keys = Object.keys(store.patches).sort(); if (!keys.length) return;
   const out = new Uint8Array(keys.length * PATCH_LEN); keys.forEach((k, i) => out.set(store.patches[k].raw, i * PATCH_LEN));
-  if (window.api) { const r = await window.api.saveSyx('MininovaPatchs.syx', out); if (r.ok) setRecvHint('Exporté : ' + r.path); }
+  if (window.api) { const r = await window.api.saveSyx('MininovaPatchs.syx', out, I18N.getLang()); if (r.ok) setRecvHint(I18N.M().exportedTo(r.path)); }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out])); a.download = 'MininovaPatchs.syx'; a.click(); }
 }
 
+// ---------------------------------------------------------------- langue
+function updateLangToggle() { $('#langToggle').textContent = I18N.getLang().toUpperCase(); }
+function applyLang() {
+  I18N.applyStatic(); updateLangToggle();
+  dumpInfo(); renderTabs(); refreshAll();
+}
+I18N.onChange(applyLang);
+$('#langToggle').onclick = () => I18N.setLang(I18N.other());
+
 // ---------------------------------------------------------------- demarrage
 async function boot() {
-  $('#btnReceive').onclick = () => { recv.n = 0; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = 'En attente du dump…'; setRecvHint('En attente : lancez le dump depuis le Mininova.'); clearTimeout(recv.timer); };
+  I18N.applyStatic(); updateLangToggle();
+  $('#btnReceive').onclick = () => { recv.n = 0; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = I18N.M().waitingForDump(); setRecvHint(I18N.M().waitingHint()); clearTimeout(recv.timer); };
   $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnCurrent').onclick = readCurrent; $('#btnSend').onclick = sendCurrent; $('#btnRevert').onclick = revertPatch; $('#btnUpdate').onclick = updatePatch; $('#btnDup').onclick = duplicatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
-  if (window.api) { const r = await window.api.readStore(); if (r.ok) { try { const n = loadStoreJson(r.text); $('#storeState').textContent = `${n} patchs chargés depuis ${r.path}` + (loadWarn.length ? ` — ${loadWarn.length} avertissement(s) : ${loadWarn.slice(0, 3).join(' ; ')}` : ''); } catch (e) { $('#storeState').textContent = 'JSON illisible : ' + e.message; } } else $('#storeState').textContent = `Aucun fichier encore : ${r.path}`; }
+  if (window.api) { const r = await window.api.readStore(); if (r.ok) { try { const n = loadStoreJson(r.text); const M = I18N.M(); $('#storeState').textContent = M.storeLoaded(n, r.path) + (loadWarn.length ? M.storeWarnings(loadWarn.length, loadWarn.slice(0, 3).join(' ; ')) : ''); } catch (e) { $('#storeState').textContent = I18N.M().storeUnreadable(e.message); } } else $('#storeState').textContent = I18N.M().storeNoFileYet(r.path); }
   dumpInfo(); renderTabs(); refreshAll(); const first = Object.keys(store.patches).sort()[0]; if (first) selectKey(first);
   initMidi();
 }

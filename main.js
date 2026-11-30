@@ -38,13 +38,19 @@ app.whenReady().then(() => {
     }
     catch (e) { return { ok: false, error: String(e), path: JSON_FILE }; }
   });
-  ipcMain.handle('syx:open', async () => {
-    const r = await dialog.showOpenDialog({ title: 'Importer un fichier SysEx Mininova', filters: [{ name: 'SysEx', extensions: ['syx', 'mid', 'bin'] }, { name: 'Tous', extensions: ['*'] }], properties: ['openFile'] });
+  const DLG_TXT = {
+    fr: { openTitle: 'Importer un fichier SysEx Mininova', saveTitle: 'Exporter en SysEx', all: 'Tous' },
+    en: { openTitle: 'Import a Mininova SysEx file', saveTitle: 'Export to SysEx', all: 'All' }
+  };
+  const dlg = lang => DLG_TXT[lang === 'en' ? 'en' : 'fr'];
+  ipcMain.handle('syx:open', async (_e, lang) => {
+    const t = dlg(lang);
+    const r = await dialog.showOpenDialog({ title: t.openTitle, filters: [{ name: 'SysEx', extensions: ['syx', 'mid', 'bin'] }, { name: t.all, extensions: ['*'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths.length) return { ok: false };
     return { ok: true, name: path.basename(r.filePaths[0]), data: fs.readFileSync(r.filePaths[0]) };
   });
-  ipcMain.handle('syx:save', async (_e, defaultName, data) => {
-    const r = await dialog.showSaveDialog({ title: 'Exporter en SysEx', defaultPath: defaultName, filters: [{ name: 'SysEx', extensions: ['syx'] }] });
+  ipcMain.handle('syx:save', async (_e, defaultName, data, lang) => {
+    const r = await dialog.showSaveDialog({ title: dlg(lang).saveTitle, defaultPath: defaultName, filters: [{ name: 'SysEx', extensions: ['syx'] }] });
     if (r.canceled || !r.filePath) return { ok: false };
     fs.writeFileSync(r.filePath, Buffer.from(data)); return { ok: true, path: r.filePath };
   });

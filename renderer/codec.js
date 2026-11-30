@@ -123,8 +123,9 @@
     for (const { p, path } of LAYOUT) {
       let t = o; for (const k of path.slice(0, -1)) t = t && t[k];
       const x = t && t[path[path.length - 1]];
-      if (x === undefined) { warn.push('manquant : ' + path.join(' > ')); continue; }
-      const v = fromEnum(p, x); if (!Number.isFinite(v)) { warn.push('valeur illisible : ' + path.join(' > ') + ' = ' + JSON.stringify(x)); continue; }
+      const I18 = (typeof I18N !== 'undefined' && I18N.M) ? I18N.M() : null;
+      if (x === undefined) { warn.push(I18 ? I18.warnMissing(path.join(' > ')) : 'manquant : ' + path.join(' > ')); continue; }
+      const v = fromEnum(p, x); if (!Number.isFinite(v)) { warn.push(I18 ? I18.warnUnreadable(path.join(' > '), x) : 'valeur illisible : ' + path.join(' > ') + ' = ' + JSON.stringify(x)); continue; }
       put(p, d, v);
     }
     return { raw: d, warn };
