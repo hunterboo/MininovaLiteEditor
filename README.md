@@ -67,5 +67,26 @@ traduit, via `renderer/i18n.js` ; voir son en-tête pour le détail.
 ## Avertissement
 Ce projet a été majoritairement réalisé avec l'aide de Claude IA. Je travaille dans les projets informatiques mais je suis un mauvais développeur, vous êtes donc invité à êtyre prudent dans votre utilisation de cet outil.
 
-Version packagée pour Windows : build Electron 33 (packaging manuel via un script de build, non inclus ici — code source uniquement).
+## Build Windows
 
+```
+npm install                 # une fois (telecharge Electron 33 + electron-packager)
+python3 build_win.py        # build avec la version de package.json
+python3 build_win.py --version 0.19   # ou en fixant une nouvelle version
+```
+
+Produit `dist/MininovaEditorLite_v{version}_win64.zip` : la même app portable (pas d'installeur)
+que les versions précédentes, Windows x64, Electron 33.
+
+### Publier une release GitHub
+
+Le workflow `.github/workflows/release.yml` build sur `windows-latest` et publie automatiquement
+une release GitHub avec le zip en pièce jointe dès qu'un tag `vX.Y.Z` est poussé :
+
+```
+git tag v0.19
+git push origin v0.19
+```
+
+Il peut aussi être lancé manuellement depuis l'onglet Actions de GitHub (bouton « Run workflow »),
+en précisant une version — utile pour tester le build sans tag.

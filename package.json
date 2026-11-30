@@ -1,1 +1,16 @@
-{"name":"mininova-editor-lite","version":"0.18.0","main":"main.js"}
+{
+  "name": "mininova-editor-lite",
+  "productName": "Mininova Editor Lite",
+  "version": "0.18.0",
+  "description": "Éditeur de patchs pour le Novation Mininova (remplacement du Mininova Editor d'origine)",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "python3 build_win.py"
+  },
+  "devDependencies": {
+    "electron": "33.4.5",
+    "electron-packager": "17.1.2"
+  }
+}
