@@ -37,6 +37,7 @@ Packaged version for Windows: Built using Electron 33 (packaged manually via a b
 ------------------------------------------------------------------------------------------------------------------------------------------
 # Version Française
 # Mininova Editor Lite
+<img width="1000" height="750" alt="image" src="https://github.com/user-attachments/assets/c2f0441a-e0b9-4b20-b241-16b279da0d8e" />
 
 Application Windows (Electron) de remplacement pour le Novation Mininova Editor d'origine.
 
