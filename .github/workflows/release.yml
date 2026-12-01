@@ -17,11 +17,11 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Installe les dépendances
         run: npm install
@@ -43,14 +43,16 @@ jobs:
         run: python3 build_win.py --version "${{ steps.ver.outputs.version }}"
 
       - name: Upload artefact du workflow
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64
           path: dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
 
       - name: Publie la release GitHub
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          files: dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+          files: |
+            dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+            max-device/*.amxd
           generate_release_notes: true

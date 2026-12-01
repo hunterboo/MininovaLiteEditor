@@ -5,7 +5,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 
 // ---------------------------------------------------------------- parametres
 const { P, byId } = Codec;
-const APP_VERSION = '0.18';
+const APP_VERSION = '0.19';
 const PATCH_LEN = 526;
 const TYPE_BY_KEY = { 'Filtres:Routage': 'rout',
   'Oscillateurs:Oscillateur 1': 'osc', 'Oscillateurs:Oscillateur 2': 'osc', 'Oscillateurs:Oscillateur 3': 'osc',
@@ -152,7 +152,7 @@ function refreshControls() { for (const u of ctls) u(); }
 function editParam(p, v) {
   const pt = curKey && patchOf(curKey); if (!pt) return;
   if (!orig[curKey]) orig[curKey] = Uint8Array.from(pt.raw);
-  if (Codec.put(p, pt.raw, v, true)) { refreshControls(); updateRevert(); if (curKey !== 'CUR') persistSoon(); }
+  if (Codec.put(p, pt.raw, v, true)) { refreshControls(); updateRevert(); if (curKey !== 'CUR') persistSoon(); liveSend(p, pt); }
 }
 const isMod = k => { const o = orig[k], pt = k && patchOf(k); return !!(o && pt && o.some((b, i) => b !== pt.raw[i])); };
 function updateRevert() {
@@ -162,7 +162,7 @@ function updateRevert() {
 }
 function revertPatch() {
   const o = orig[curKey], pt = patchOf(curKey); if (!o || !pt) return;
-  pt.raw.set(o); delete orig[curKey]; if (curKey !== 'CUR') pt.name = Codec.nameOf(pt.raw); renderHead(); renderList(); refreshControls(); updateRevert(); if (curKey !== 'CUR') persistSoon();
+  pt.raw.set(o); delete orig[curKey]; if (curKey !== 'CUR') pt.name = Codec.nameOf(pt.raw); renderHead(); renderList(); refreshControls(); updateRevert(); if (curKey !== 'CUR') persistSoon(); liveSync(pt);
 }
 function enumSelect(p, d) {   // liste deroulante : valeurs du parametre ; la valeur courante hors liste reste affichee
   const { lo, hi } = Codec.bounds(p), sel = el('select', 'box2 sel');
@@ -285,11 +285,13 @@ function finishRecv() {
 function onChannelMsg(d) {
   const st = d[0] & 0xF0, lm = $('#lastMsg'), M = I18N.M();
   if (st === 0xB0) {
-    if (d[1] === 0 || d[1] === 32) { if (d[2] <= 2) synthBank = d[2]; lm.textContent = M.synthBankSelect(d[1], d[2], BANKS[synthBank]); return; }
-    return;
+    // Bank Select : CC32 (LSB) 1/2/3 = banque A/B/C (doc Novation ; confirme sur le materiel). Le CC0 (MSB) est ignore.
+    if (d[1] === 32) { if (d[2] >= 1 && d[2] <= 3) synthBank = d[2] - 1; lm.textContent = M.synthBankSelect(d[1], d[2], BANKS[synthBank]); return; }
+    if (d[1] === 0) return;
+    onSynthCC(d); return;
   }
   if (st !== 0xC0) return;
-  const key = BANKS[synthBank] + String(d[1]).padStart(3, '0'); synthKey = key;
+  const key = BANKS[synthBank] + String(d[1]).padStart(3, '0'); synthKey = key; bufKey = key;
   lm.textContent = M.synthProgramChange(d[1], key);
   if (!$('#follow').checked || !store.patches[key]) return;
   if (curBank !== synthBank) { curBank = synthBank; renderBanks(); renderList(); }
@@ -337,15 +339,49 @@ function readCurrent() {   // sequence reprise du depot de reference (communauta
   setRecvHint(I18N.M().requestSent());
 }
 
-// Phase 2 (test) : envoi du patch selectionne comme "patch courant" (meme format que le dump 7F 00 00 recu du synthe).
-// N'ecrit PAS dans une memoire du synthe : seul le tampon d'edition est remplace ; un changement de patch sur le synthe l'efface.
-function sendCurrent() {
-  const pt = curKey && patchOf(curKey), M = I18N.M();
-  if (!pt) { setRecvHint(M.selectPatchFirst()); return; }
-  if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
-  const m = Array.from(pt.raw); m[7] = 0; m[8] = 0; m[11] = 0; m[12] = 0;
-  send(m);
-  setRecvHint(M.sentToBuffer(pt.name));
+// ---- Edition directe : le tampon d'edition du synthe (patch en cours) suit les modifications de l'editeur.
+// Un parametre de la table MIDIMAP part en CC/NRPN ; les autres (matrice, tweaks...) renvoient le patch complet dans le tampon.
+// Rien n'est ecrit dans les memoires du synthe : un changement de patch sur le synthe efface le tampon.
+const lastSent = {}, nrpnIn = {};   // anti-boucle : horodatage des envois par parametre ; etat NRPN recu par canal
+let bufKey = null, syncTimer = null, refreshQueued = false;     // bufKey : patch que le tampon du synthe est cense contenir
+const liveOn = () => $('#live').checked, liveCh = () => +$('#midiCh').value || 1;
+function bufferMessage(pt) { const m = Array.from(pt.raw); m[7] = 0; m[8] = 0; m[11] = 0; m[12] = 0; return m; }
+// ---- Reception : un CC/NRPN du synthe (potard tourne sur la facade) met a jour l'affichage comme une edition utilisateur,
+// SANS renvoi MIDI (on ecrit directement dans le patch, sans passer par editParam/liveSend). Les messages recus juste apres un envoi
+// du meme parametre sont ignores (echo eventuel), et une valeur identique a l'actuelle ne change rien.
+function applyFromSynth(hit, text) {
+  if (!hit) return false; const p = byId[hit.id]; if (!p) return false;
+  if (Date.now() - (lastSent[p.id] || 0) < 300) return true;
+  const key = bufKey && patchOf(bufKey) ? bufKey : curKey, pt = key && patchOf(key); if (!pt) return false;
+  if (!orig[key]) orig[key] = Uint8Array.from(pt.raw);
+  const e = p.enc, v = e.kind ? hit.raw : hit.raw + e.add;
+  if (Codec.put(p, pt.raw, v, true)) {
+    if (key !== 'CUR') persistSoon();
+    if (!refreshQueued) { refreshQueued = true; requestAnimationFrame(() => { refreshQueued = false; if (curKey) { refreshControls(); updateRevert(); } renderList(); }); }
+  }
+  $('#lastMsg').textContent = I18N.M().synthKnob(Codec.labelOf(p), text); return true;
+}
+function onSynthCC(d) {
+  if (!$('#syncIn').checked || ((d[0] & 0x0F) + 1) !== liveCh()) return;
+  const n = d[1], v = d[2], st = nrpnIn[d[0] & 15] || (nrpnIn[d[0] & 15] = { msb: -1, lsb: -1 });
+  if (n === 99) { st.msb = v; return; } if (n === 98) { st.lsb = v; return; } if (n === 38 || n === 100 || n === 101) return;
+  if (n === 6) { if (st.msb >= 0 && st.lsb >= 0) applyFromSynth(MIDIMAP.fromNRPN(st.msb, st.lsb, v), `NRPN ${st.msb}/${st.lsb} = ${v}`); return; }
+  if (n === 0 || n === 32 || n === 1 || n === 64) return;
+  applyFromSynth(MIDIMAP.fromCC(n, v), `CC ${n} = ${v}`);
+}
+function liveSync(pt) {   // envoi du patch complet dans le tampon
+  if (!liveOn() || !outPort || !pt) return;
+  send(bufferMessage(pt)); bufKey = curKey; $('#lastMsg').textContent = I18N.M().liveBuffer(pt.name);
+}
+function liveSend(p, pt) {
+  if (!liveOn()) return;
+  if (!outPort) { $('#lastMsg').textContent = I18N.M().liveNeedOut(); return; }
+  if (bufKey !== curKey) { liveSync(pt); return; }            // le tampon contient un autre patch : on le remplace d'abord
+  const r = MIDIMAP.forParam(p, pt.raw, liveCh());
+  if (!r) { clearTimeout(syncTimer); syncTimer = setTimeout(() => liveSync(patchOf(curKey)), 200); return; }
+  for (const m of r.msgs) send(m);
+  lastSent[p.id] = Date.now();
+  $('#lastMsg').textContent = I18N.M().liveSent(`${Codec.labelOf(p)} [${p.id}]`, r.text, r.q);
 }
 
 // ---- Update : ecriture des patchs dans les memoires du synthe (message "stocke" 7F 01 01 09 04 banque numero, tel que renvoye par un Dump All)
@@ -419,6 +455,15 @@ async function updateAll() {
   setRecvHint(cancelSend ? M.sendCancelled(i) : M.sendAllDone(i));
 }
 
+function initLive() {
+  const ch = $('#midiCh'), g = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, st = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  for (let i = 1; i <= 16; i++) ch.append(new Option(String(i), String(i)));
+  ch.value = g('mn.ch') || '1'; $('#live').checked = g('mn.live') === '1'; $('#syncIn').checked = g('mn.syncIn') !== '0';
+  $('#syncIn').onchange = () => st('mn.syncIn', $('#syncIn').checked ? '1' : '0');
+  ch.onchange = () => st('mn.ch', ch.value);
+  $('#live').onchange = () => { st('mn.live', $('#live').checked ? '1' : '0'); bufKey = null; };
+}
+
 // ---------------------------------------------------------------- fichiers
 async function importSyx() {
   let name, data; const M = I18N.M();
@@ -446,8 +491,9 @@ $('#langToggle').onclick = () => I18N.setLang(I18N.other());
 // ---------------------------------------------------------------- demarrage
 async function boot() {
   I18N.applyStatic(); updateLangToggle();
+  initLive();
   $('#btnReceive').onclick = () => { recv.n = 0; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = I18N.M().waitingForDump(); setRecvHint(I18N.M().waitingHint()); clearTimeout(recv.timer); };
-  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnCurrent').onclick = readCurrent; $('#btnSend').onclick = sendCurrent; $('#btnRevert').onclick = revertPatch; $('#btnUpdate').onclick = updatePatch; $('#btnDup').onclick = duplicatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
+  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnCurrent').onclick = readCurrent; $('#btnRevert').onclick = revertPatch; $('#btnUpdate').onclick = updatePatch; $('#btnDup').onclick = duplicatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
   if (window.api) { const r = await window.api.readStore(); if (r.ok) { try { const n = loadStoreJson(r.text); const M = I18N.M(); $('#storeState').textContent = M.storeLoaded(n, r.path) + (loadWarn.length ? M.storeWarnings(loadWarn.length, loadWarn.slice(0, 3).join(' ; ')) : ''); } catch (e) { $('#storeState').textContent = I18N.M().storeUnreadable(e.message); } } else $('#storeState').textContent = I18N.M().storeNoFileYet(r.path); }
   dumpInfo(); renderTabs(); refreshAll(); const first = Object.keys(store.patches).sort()[0]; if (first) selectKey(first);
   initMidi();

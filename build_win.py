@@ -37,6 +37,14 @@ APP_NAME = "MininovaEditorLite"
 ELECTRON_VERSION = "33.4.5"
 
 
+def normalize_version(v):
+    """Accepte '0.5', 'v0.5', 'V0.5', '0.5.0' et rend 'x.y.z' (rcedit refuse tout autre format : 'V0.5' faisait echouer le build)."""
+    m = re.fullmatch(r"[vV]?(\d+)\.(\d+)(?:\.(\d+))?", v.strip())
+    if not m:
+        sys.exit(f"Version invalide : {v!r} (attendu : 0.5, v0.5 ou 0.5.0).")
+    return f"{m.group(1)}.{m.group(2)}.{m.group(3) or 0}"
+
+
 def read_version():
     return json.loads(PKG_JSON.read_text(encoding="utf-8"))["version"]
 
@@ -130,7 +138,7 @@ def main():
     ap.add_argument("--skip-package", action="store_true", help="Rezippe sans repackager (debug)")
     args = ap.parse_args()
 
-    version = args.version or read_version()
+    version = normalize_version(args.version or read_version())
     if args.version:
         set_version(version)
 
