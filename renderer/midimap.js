@@ -79,5 +79,17 @@
     const [h, l] = m.nrpn;
     return { msgs: [[st, 99, h, st, 98, l, st, 6, v]], text: `NRPN ${h}/${l} = ${v}`, q: m.q };
   }
-  root.MIDIMAP = { M, forParam, count: Object.keys(M).length };
+  // ---- sens inverse : message recu du synthe -> {id, raw}
+  const REV_CC = {}, REV_NRPN = {};
+  for (const id in M) {
+    const m = M[id];
+    if (m.cc !== undefined) { if (REV_CC[m.cc]) console.error('CC en double', m.cc, id, REV_CC[m.cc]); REV_CC[m.cc] = id; }
+    else { const k = m.nrpn.join('/'), span = m.nrpn[1] === 122 ? 1 : m.nrpn[1] === 123 && m.nrpn[0] === 1 ? 3 : 127; (REV_NRPN[k] = REV_NRPN[k] || []).push({ id, add: m.add, span }); }
+  }
+  function fromCC(n, v) { const id = REV_CC[n]; return id ? { id, raw: v } : null; }
+  function fromNRPN(msb, lsb, v) {
+    for (const e of REV_NRPN[msb + '/' + lsb] || []) { const r = v - e.add; if (r >= 0 && r <= e.span) return { id: e.id, raw: r }; }
+    return null;
+  }
+  root.MIDIMAP = { M, forParam, fromCC, fromNRPN, count: Object.keys(M).length };
 })(window);
