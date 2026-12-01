@@ -46,13 +46,13 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64
-          path: dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+          path: dist/*.zip
 
       - name: Publie la release GitHub
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+            dist/*.zip
             max-device/*.amxd
           generate_release_notes: true

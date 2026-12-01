@@ -5,7 +5,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 
 // ---------------------------------------------------------------- parametres
 const { P, byId } = Codec;
-const APP_VERSION = '0.19';
+const APP_VERSION = '0.22';
 const PATCH_LEN = 526;
 const TYPE_BY_KEY = { 'Filtres:Routage': 'rout',
   'Oscillateurs:Oscillateur 1': 'osc', 'Oscillateurs:Oscillateur 2': 'osc', 'Oscillateurs:Oscillateur 3': 'osc',
