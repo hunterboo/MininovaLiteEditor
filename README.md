@@ -11,7 +11,7 @@ This application is designed for working with Mininova presets.
 It requires an initial export of all presets (syx format) to ensure their parameters are saved.
 It is not intended for use within a DAW.
 
-## Features (v0.19)
+## Features (v0.22)
 - Receives synth dumps (SysEx); supports .syx file import/export.
 - Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\MininovaProto\MininovaPatchs.json`
 - Decodes 504 parameters per patch (from 526-byte SysEx format); all are displayed and editable.
@@ -41,7 +41,7 @@ Packaged version for Windows: Built using Electron 33 (packaged manually via a b
 
 Application Windows (Electron) de remplacement pour le Novation Mininova Editor d'origine.
 
-## Fonctionnalités (v0.19)
+## Fonctionnalités (v0.22)
 - Réception des dumps du synthé (SysEx), import/export .syx
 - Stockage JSON partagé lisible et éditable : `%APPDATA%\MininovaProto\MininovaPatchs.json`
 - 504 paramètres décodés par patch (format sysex 526 octets), tous affichés et éditables
