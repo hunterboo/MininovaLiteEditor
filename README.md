@@ -18,7 +18,7 @@ It is not intended for use within a DAW.
 - "Update Patch" / "Update All Patches" functions (based on the JSON data).
 - Patch duplication and "revert" (undo) functionality.
 - Tracks the currently selected patch on the synthesizer.
-- **Live edit**: every change is sent to the synth's edit buffer (CC/NRPN, or the full patch for parameters outside the MIDI table), so you hear it immediately; nothing is stored in the synth until you save. The status line shows the message sent (`?` = table entry still to be verified). Incoming CC/NRPN from the synth (front-panel knobs) update the matching controls without sending anything back.
+- **Live edit**: every change is sent to the synth's edit buffer (CC/NRPN, or the full patch for parameters outside the MIDI table), so you hear it immediately (choosing a patch in the list also sends Bank Select + Program Change); nothing is stored in the synth until you save. The status line shows the message sent (`?` = table entry still to be verified). Incoming CC/NRPN from the synth (front-panel knobs) update the matching controls without sending anything back.
 
 ## Structure
 - `main.js`: Main Electron process (handles windows, IPC, and disk/MIDI access).
@@ -48,7 +48,7 @@ Application Windows (Electron) de remplacement pour le Novation Mininova Editor 
 - Update Patch / Update All Patches (le JSON fait référence)
 - Duplication de patch, retour arrière (revert)
 - Suivi du patch sélectionné sur le synthé
-- Édition directe : chaque modification part vers le tampon d'édition du synthé (CC/NRPN, ou patch complet hors table MIDI) : on l'entend tout de suite, rien n'est mémorisé dans le synthé tant qu'on ne sauvegarde pas. La ligne d'état affiche le message envoyé (`?` = entrée de table à vérifier). Les CC/NRPN reçus du synthé (potards de la façade) mettent à jour les contrôles correspondants sans rien renvoyer.
+- Édition directe : chaque modification part vers le tampon d'édition du synthé (CC/NRPN, ou patch complet hors table MIDI) : on l'entend tout de suite (choisir un patch dans la liste envoie aussi Bank Select + Program Change), rien n'est mémorisé dans le synthé tant qu'on ne sauvegarde pas. La ligne d'état affiche le message envoyé (`?` = entrée de table à vérifier). Les CC/NRPN reçus du synthé (potards de la façade) mettent à jour les contrôles correspondants sans rien renvoyer.
 - Interface bilingue FR/EN (sélecteur en haut de la barre latérale, langue initiale = celle de Windows)
 
 ## Structure
