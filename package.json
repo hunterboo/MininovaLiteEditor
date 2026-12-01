@@ -1,7 +1,7 @@
 {
   "name": "mininova-editor-lite",
   "productName": "Mininova Editor Lite",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Éditeur de patchs pour le Novation Mininova (remplacement du Mininova Editor d'origine)",
   "main": "main.js",
   "license": "MIT",

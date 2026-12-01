@@ -52,5 +52,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+          files: |
+            dist/MininovaEditorLite_v${{ steps.ver.outputs.version }}_win64.zip
+            max-device/*.amxd
           generate_release_notes: true

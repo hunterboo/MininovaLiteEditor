@@ -10,6 +10,8 @@
     <label><span data-i18n="midiOut"></span> <select id="midiOut"></select></label>
     <div id="midiState" class="hint" data-i18n="midiInit"></div>
     <label class="chk"><input type="checkbox" id="follow" checked> <span data-i18n="followPatch"></span></label>
+    <label class="chk" data-i18n-title="livePatchTitle"><input type="checkbox" id="live"> <span data-i18n="livePatch"></span></label>
+    <label><span data-i18n="midiChan"></span> <select id="midiCh"></select></label>
     <div id="lastMsg" class="hint"></div>
   </section>
   <section class="box">
@@ -19,7 +21,6 @@
     <div class="row"><button id="btnImport" data-i18n="btnImport"></button><button id="btnExport" data-i18n="btnExport"></button></div>
     <div class="row"><button id="btnUpdate" class="warnbtn" data-i18n="btnUpdate" data-i18n-title="btnUpdateTitle"></button><button id="btnUpdateAll" class="warnbtn" data-i18n="btnUpdateAll" data-i18n-title="btnUpdateAllTitle"></button></div>
     <button id="btnDup" class="ghost" data-i18n="btnDup" data-i18n-title="btnDupTitle"></button>
-    <button id="btnSend" class="ghost" data-i18n="btnSend" data-i18n-title="btnSendTitle"></button>
     <button id="btnCurrent" class="ghost" data-i18n="btnCurrent" data-i18n-title="btnCurrentTitle"></button>
     <div id="storeState" class="hint"></div>
   </section>
@@ -43,6 +44,7 @@
 <script src="i18n.js"></script>
 <script src="params.js"></script>
 <script src="codec.js"></script>
+<script src="midimap.js"></script>
 <script src="app.js"></script>
 <div id="modal" hidden><div class="mbox"><div id="mtext"></div><input id="mInput" hidden autocomplete="off"><div class="mbtn"><button id="mOk" data-i18n="modalOk"></button><button id="mCancel" class="ghost" data-i18n="modalCancel"></button></div></div></div>
 </body></html>
