@@ -285,7 +285,9 @@ function finishRecv() {
 function onChannelMsg(d) {
   const st = d[0] & 0xF0, lm = $('#lastMsg'), M = I18N.M();
   if (st === 0xB0) {
-    if (d[1] === 0 || d[1] === 32) { if (d[2] <= 2) synthBank = d[2]; lm.textContent = M.synthBankSelect(d[1], d[2], BANKS[synthBank]); return; }
+    // Bank Select : CC32 (LSB) 1/2/3 = banque A/B/C (doc Novation ; confirme sur le materiel). Le CC0 (MSB) est ignore.
+    if (d[1] === 32) { if (d[2] >= 1 && d[2] <= 3) synthBank = d[2] - 1; lm.textContent = M.synthBankSelect(d[1], d[2], BANKS[synthBank]); return; }
+    if (d[1] === 0) return;
     onSynthCC(d); return;
   }
   if (st !== 0xC0) return;
