@@ -27,7 +27,7 @@
   np('filter-freqlink', 0, 122, 42); np('filter-reslink', 0, 122, 44);
   const F1 = { drive: 63, 'drive-type': 65, type: 68, track: 69, resonance: 71, frequency: 74, qnormalize: 78, 'env2-to-freq': 79 };
   const F2 = { drive: 80, 'drive-type': 81, type: 82, frequency: 83, track: 84, resonance: 85, qnormalize: 86, 'env2-to-freq': 87 };
-  for (const k in F1) cc('filter-1-' + k, F1[k], k === 'drive');
+  for (const k in F1) cc('filter-1-' + k, F1[k]);
   for (const k in F2) cc('filter-2-' + k, F2[k]);
   // ---- Enveloppes : 1 = CC ; 2..6 = NRPN 0/n
   const E1 = { velocity: 108, attack: 73, decay: 75, sustain: 70, release: 72, 'sustain-rate': 109, 'sustain-time': 110, 'ad-repeats': 111, 'attack-track': 112, 'decay-track': 113, 'level-track': 114, 'attack-slope': 115, 'decay-slope': 116, 'anim-trigger': 117 };
