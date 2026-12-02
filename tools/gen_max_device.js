@@ -67,7 +67,7 @@ const dialColors = { activedialcolor: [0, 0.568627, 0.831373, 1], activeneedleco
 const savedColors = o => Object.fromEntries(Object.keys(o).map(k => [k, { expression: '' }]));
 const vo = (name, short_, extra) => ({ valueof: Object.assign({ parameter_initial_enable: 0, parameter_visible: 2, parameter_longname: name, parameter_modmode: 0, parameter_shortname: short_ }, extra) });
 const mkComment = (text, rect, size, hidden, name, just) => add(Object.assign({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: size, fontface: 1, text, textcolor: WHITE, patching_rect: patchRect(60, 18), presentation: 1, presentation_rect: rect }, just !== undefined ? { textjustification: just } : {}, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
-const mkPanel = (rect, hidden, name) => add(Object.assign({ maxclass: 'panel', background: 1, bgcolor: SEC, bordercolor: BORDER, border: 1, rounded: 6, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: patchRect(20, 20), presentation: 1, presentation_rect: rect, ignoreclick: 1 }, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
+const mkPanel = (rect, hidden, name) => add(Object.assign({ maxclass: 'panel', background: 1, bgcolor: SEC, bordercolor: [1, 1, 1, 1], border: 2, rounded: 0, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: patchRect(20, 20), presentation: 1, presentation_rect: rect, ignoreclick: 1 }, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
 
 // fond du device
 add({ maxclass: 'panel', background: 1, bgcolor: BG, border: 0, rounded: 0, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: [0, 0, 10, 10], presentation: 1, presentation_rect: [0, 0, W, H] });
