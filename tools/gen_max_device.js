@@ -67,7 +67,7 @@ const dialColors = { activedialcolor: [0, 0.568627, 0.831373, 1], activeneedleco
 const savedColors = o => Object.fromEntries(Object.keys(o).map(k => [k, { expression: '' }]));
 const vo = (name, short_, extra) => ({ valueof: Object.assign({ parameter_initial_enable: 0, parameter_visible: 2, parameter_longname: name, parameter_modmode: 0, parameter_shortname: short_ }, extra) });
 const mkComment = (text, rect, size, hidden, name, just) => add(Object.assign({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: size, fontface: 1, text, textcolor: WHITE, patching_rect: patchRect(60, 18), presentation: 1, presentation_rect: rect }, just !== undefined ? { textjustification: just } : {}, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
-const mkPanel = (rect, hidden, name) => add(Object.assign({ maxclass: 'panel', background: 0, bgcolor: SEC, bordercolor: [1, 1, 1, 1], border: 2, rounded: 0, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: patchRect(20, 20), presentation: 1, presentation_rect: rect, ignoreclick: 1 }, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
+const mkPanel = (rect, hidden, name) => add(Object.assign({ maxclass: 'panel', background: 0, bgcolor: [0, 0, 0, 0], bordercolor: [1, 1, 1, 1], border: 2, rounded: 0, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: patchRect(20, 20), presentation: 1, presentation_rect: rect, ignoreclick: 1 }, hidden ? { hidden: 1 } : {}, name ? { varname: name } : {}));
 
 // fond du device
 add({ maxclass: 'panel', background: 1, bgcolor: BG, border: 0, rounded: 0, mode: 0, numinlets: 1, numoutlets: 0, patching_rect: [0, 0, 10, 10], presentation: 1, presentation_rect: [0, 0, W, H] });
@@ -124,7 +124,7 @@ const ctlRows = ctls.map((c, i) => {
   const m = c.m;
   return ['c' + i, c.kind, c.lo, c.hi, c.add, c.special, m.add || 0, m.cc !== undefined ? m.cc : -1, m.nrpn ? m.nrpn[0] : -1, m.nrpn ? m.nrpn[1] : -1, c.path.join('::'), en];
 });
-const js = code.replace('__CTL__', JSON.stringify(ctlRows)).replace('__ENUMS__', JSON.stringify(enumList)).replace('__TABS__', JSON.stringify(tabNames));
+const js = code.replace('__CTL__', JSON.stringify(ctlRows)).replace('__ENUMS__', JSON.stringify(enumList)).replace('__TABS__', JSON.stringify(tabNames)).replace('__BUILD__', 'build ' + new Date().toISOString().slice(5, 16).replace('T', ' '));
 new Function('inlets', 'outlets', 'outlet', 'Dict', 'Task', js.replace(/^inlets = 1;\noutlets = 4;/m, ''));   // controle de syntaxe
 
 const vm = add({ maxclass: 'v8.codebox', filename: '', numinlets: 1, numoutlets: 4, outlettype: ['', '', '', ''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [40, 120, 700, 220], code: js });
