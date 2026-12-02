@@ -77,10 +77,12 @@ function u(i, v) {
     else outlet(0, [st, 99, c[8], st, 98, c[9], st, 6, val]);
     status(c[0] + " -> " + (c[7] >= 0 ? "CC " + c[7] : "NRPN " + c[8] + "/" + c[9]) + " = " + val);
 }
+// afficher un objet ; les panneaux restent derriere (un "show" peut remettre un objet au premier plan)
+function showName(n) { outlet(3, "script", "show", n); if (n.charAt(0) !== "p") outlet(3, "script", "bringtofront", n); }
 function tab(n) {
     n = Math.max(0, Math.min(TABS.length - 1, n | 0));
     if (n !== curTab) { var a = TABS[curTab]; for (var i = 0; i < a.length; i++) outlet(3, "script", "hide", a[i]); }
-    var b = TABS[n]; for (var j = 0; j < b.length; j++) outlet(3, "script", "show", b[j]);
+    var b = TABS[n]; for (var j = 0; j < b.length; j++) showName(b[j]);
     curTab = n;
 }
 // message "chan" (canal MIDI 1..16)
@@ -133,7 +135,7 @@ function init() {
     if (inited) return; inited = true;
     buildIndex();
     for (var t = 0; t < TABS.length; t++) if (t !== 0) for (var i = 0; i < TABS[t].length; i++) outlet(3, "script", "hide", TABS[t][i]);
-    for (var j = 0; j < TABS[0].length; j++) outlet(3, "script", "show", TABS[0][j]);
+    for (var j = 0; j < TABS[0].length; j++) showName(TABS[0][j]);
     load();
 }
 function loadbang() { var t = new Task(init, this); t.schedule(500); }
