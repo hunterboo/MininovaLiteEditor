@@ -10,6 +10,7 @@ var ENUMS = __ENUMS__;
 var TABS = __TABS__;      // [[noms des objets de l'onglet], ...]
 var DEFAULT_PATHS = ["~/AppData/Roaming/MininovaProto/MininovaPatchs.json"];
 
+var BUILD = "__BUILD__";
 var ch = 0, curTab = 0, bank = 0, curKey = "", dict = null, jsonPath = "", inited = false;
 var byCC = {}, byNRPN = {};
 var rs = 0, d1 = 0, cnt = 0, need = 2, inSysex = false, nMsb = -1, nLsb = -1;
@@ -77,10 +78,12 @@ function u(i, v) {
     else outlet(0, [st, 99, c[8], st, 98, c[9], st, 6, val]);
     status(c[0] + " -> " + (c[7] >= 0 ? "CC " + c[7] : "NRPN " + c[8] + "/" + c[9]) + " = " + val);
 }
+// afficher un objet (les cadres de section sont des panneaux transparents : leur ordre d'empilement n'a pas d'importance)
+function showName(n) { outlet(3, "script", "show", n); }
 function tab(n) {
     n = Math.max(0, Math.min(TABS.length - 1, n | 0));
     if (n !== curTab) { var a = TABS[curTab]; for (var i = 0; i < a.length; i++) outlet(3, "script", "hide", a[i]); }
-    var b = TABS[n]; for (var j = 0; j < b.length; j++) outlet(3, "script", "show", b[j]);
+    var b = TABS[n]; for (var j = 0; j < b.length; j++) showName(b[j]);
     curTab = n;
 }
 // message "chan" (canal MIDI 1..16)
@@ -126,14 +129,14 @@ function load() {
             if (ks !== null && ks !== undefined) { dict = d; jsonPath = cands[i]; ok = true; }
         } catch (e) { }
     }
-    if (ok) { var n = dict.getkeys("patches"); status("JSON charge : " + (typeof n === "string" ? 1 : n.length) + " patchs"); if (curKey) show("ABC".indexOf(curKey.charAt(0)), parseInt(curKey.substring(1), 10)); }
+    if (ok) { var n = dict.getkeys("patches"); status(BUILD + " | JSON charge : " + (typeof n === "string" ? 1 : n.length) + " patchs"); if (curKey) show("ABC".indexOf(curKey.charAt(0)), parseInt(curKey.substring(1), 10)); }
     else status("JSON introuvable : cliquez sur JSON... pour le choisir");
 }
 function init() {
     if (inited) return; inited = true;
     buildIndex();
     for (var t = 0; t < TABS.length; t++) if (t !== 0) for (var i = 0; i < TABS[t].length; i++) outlet(3, "script", "hide", TABS[t][i]);
-    for (var j = 0; j < TABS[0].length; j++) outlet(3, "script", "show", TABS[0][j]);
+    for (var j = 0; j < TABS[0].length; j++) showName(TABS[0][j]);
     load();
 }
 function loadbang() { var t = new Task(init, this); t.schedule(500); }
