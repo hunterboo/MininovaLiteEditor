@@ -20,6 +20,9 @@ It is not intended for use within a DAW.
 - Tracks the currently selected patch on the synthesizer.
 - **Live edit**: every change is sent to the synth's edit buffer (CC/NRPN, or the full patch for parameters outside the MIDI table), so you hear it immediately (choosing a patch in the list also sends Bank Select + Program Change); nothing is stored in the synth until you save. The status line shows the message sent (`?` = table entry still to be verified). Incoming CC/NRPN from the synth (front-panel knobs) update the matching controls without sending anything back.
 
+## Max for Live device
+`max-device/Mininova_LiteControler_v3.amxd`: tabbed device (385 controls) that follows the synth and edits the current patch. See `max-device/README.md`. Attached to each release with the Windows zip.
+
 ## Structure
 - `main.js`: Main Electron process (handles windows, IPC, and disk/MIDI access).
 - `preload.js`: IPC bridge between the renderer and the main process.
