@@ -269,8 +269,19 @@ function renderList() {
     const key = BANKS[curBank] + String(i).padStart(3, '0'), pt = store.patches[key];
     if (q && !(pt && (pt.name.toLowerCase().includes(q) || key.toLowerCase().includes(q)))) continue;
     const li = el('li', (pt ? '' : 'empty') + (key === curKey ? ' sel' : '') + (isMod(key) ? ' mod' : '')); li.dataset.key = key;
-    li.append(el('b', '', key), el('span', '', pt ? pt.name : '—')); if (pt) li.onclick = () => selectKey(key); n.append(li);
+    li.append(el('b', '', key), el('span', '', pt ? pt.name : '—')); if (pt) li.onclick = () => userSelect(key); n.append(li);
   }
+}
+// Choix d'un patch par l'utilisateur dans la liste : en Edition directe, le synthe change aussi de patch (Bank Select CC32 + Program Change).
+// Les changements venant du synthe (suivi) passent par selectKey seul : aucun renvoi, donc pas de boucle.
+function userSelect(key) {
+  selectKey(key);
+  if (!liveOn() || !outPort) return;
+  const m = key.match(/^([ABC])(\d{3})$/); if (!m) return;
+  const st = (liveCh() - 1) & 15;
+  send([0xB0 | st, 32, BANKS.indexOf(m[1]) + 1]); send([0xC0 | st, +m[2]]);
+  synthBank = BANKS.indexOf(m[1]); synthKey = key; bufKey = key;
+  $('#lastMsg').textContent = I18N.M().livePC(key);
 }
 function selectKey(k) { curKey = k; if (k !== 'CUR') lastSlot = k; renderHead(); renderPanel(); for (const li of document.querySelectorAll('#list li')) li.classList.toggle('sel', li.dataset.key === k || (k === 'CUR' && li.firstChild.textContent === 'CUR')); }
 function refreshAll() { renderBanks(); renderList(); renderHead(); renderPanel(); }
