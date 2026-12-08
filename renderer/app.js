@@ -5,7 +5,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 
 // ---------------------------------------------------------------- parametres
 const { P, byId } = Codec;
-const APP_VERSION = '0.23';
+const APP_VERSION = '0.25.0';
 const PATCH_LEN = 526;
 const TYPE_BY_KEY = { 'Filtres:Routage': 'rout',
   'Oscillateurs:Oscillateur 1': 'osc', 'Oscillateurs:Oscillateur 2': 'osc', 'Oscillateurs:Oscillateur 3': 'osc',
@@ -45,7 +45,8 @@ let storePath = '';
 function storeJson() {
   const keys = Object.keys(store.patches).sort();
   const patches = {}; for (const k of keys) patches[k] = Codec.toObj(store.patches[k].raw);
-  return JSON.stringify({ version: 2, lastDump: store.lastDump, count: keys.length, aide: I18N.jsonAide(), patches }, null, 2);
+  const synth = {}; for (const k of keys) if (isMod(k)) synth[k] = b64(orig[k]);   // version connue du synthe, pour les seuls patchs modifies (differentiel)
+  return JSON.stringify({ version: 2, lastDump: store.lastDump, count: keys.length, aide: I18N.jsonAide(), synth, patches }, null, 2);
 }
 let loadWarn = [];
 function loadStoreJson(text) {
@@ -58,6 +59,9 @@ function loadStoreJson(text) {
       if (!v.raw) continue; const raw = unb64(v.raw); if (raw.length === PATCH_LEN) { store.patches[k] = { name: v.name || nameOf(raw), raw }; n++; }
     }
   }
+  for (const [k, t] of Object.entries(j.synth || {})) {
+    try { const o = unb64(t); if (o.length === PATCH_LEN && store.patches[k]) orig[k] = o; } catch (e) { /* reference ignoree */ }
+  }
   return n;
 }
 async function persist() {
@@ -68,11 +72,16 @@ async function persist() {
 }
 let saveTimer = null; const persistSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 1200); };
 
-function addMessages(msgs) {
+// fromSynth : le patch recu EST la version du synthe (plus de difference) ; sinon (fichier .syx) la version connue du synthe est
+// conservee comme reference : un patch importe qui en differe apparait modifie et « Enregistrer les patchs modifies » l'ecrit.
+function addMessages(msgs, fromSynth) {
   let n = 0;
   for (const m of msgs) {
     const c = classify(m); if (!c) continue;
-    if (c.kind === 'stored') { store.patches[c.key] = { name: nameOf(m), raw: Uint8Array.from(m) }; n++; }
+    if (c.kind === 'stored') {
+      if (fromSynth) delete orig[c.key];
+      else if (store.patches[c.key] && !orig[c.key]) orig[c.key] = Uint8Array.from(store.patches[c.key].raw);
+      store.patches[c.key] = { name: nameOf(m), raw: Uint8Array.from(m) }; n++; }
     else { store.current = { name: nameOf(m), raw: Uint8Array.from(m) }; n++; selectKey('CUR'); }
   }
   return n;
@@ -156,9 +165,10 @@ function editParam(p, v) {
 }
 const isMod = k => { const o = orig[k], pt = k && patchOf(k); return !!(o && pt && o.some((b, i) => b !== pt.raw[i])); };
 function updateRevert() {
+  updateStoreBtn();
   const mod = isMod(curKey);
   const li = curKey && document.querySelector(`#list li[data-key="${curKey}"]`); if (li) li.classList.toggle('mod', mod);
-  $('#btnRevert').style.visibility = mod ? 'visible' : 'hidden'; $('#pname').classList.toggle('mod', mod);
+  $('#headBtns').style.visibility = mod ? 'visible' : 'hidden'; $('#pname').classList.toggle('mod', mod);
 }
 function revertPatch() {
   const o = orig[curKey], pt = patchOf(curKey); if (!o || !pt) return;
@@ -263,6 +273,7 @@ function renderBanks() {
   BANKS.forEach((b, i) => { const c = BANKS.length && Object.keys(store.patches).filter(k => k[0] === b).length; const x = el('button', i === curBank ? 'act' : '', `${b} (${c})`); x.onclick = () => { curBank = i; renderBanks(); renderList(); }; n.append(x); });
 }
 function renderList() {
+  updateStoreBtn();
   const n = $('#list'); n.textContent = ''; const q = $('#search').value.trim().toLowerCase();
   if (store.current) { const li = el('li', curKey === 'CUR' ? 'sel' : ''); li.append(el('b', '', 'CUR'), el('span', '', store.current.name)); li.onclick = () => selectKey('CUR'); n.append(li); }
   for (let i = 0; i < 128; i++) {
@@ -314,7 +325,7 @@ function onMidi(ev) {
   if (d[0] === 0xF0) buf = Array.from(d); else if (buf.length) buf = buf.concat(Array.from(d)); else return;
   if (buf[buf.length - 1] !== 0xF7) return;
   const msg = Uint8Array.from(buf); buf = [];
-  const n = addMessages([msg]); if (!n) return;
+  const n = addMessages([msg], true); if (!n) return;
   const cls = classify(msg); if (cls && cls.kind === 'stored') { store.lastDump = new Date().toISOString(); dumpInfo(); }
   const M = I18N.M();
   recv.n++; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = M.receiving(recv.n);
@@ -341,15 +352,6 @@ async function initMidi() {
 }
 const send = bytes => { if (outPort) outPort.send(bytes); };
 const sx = v => [0xF0, 0x00, 0x20, 0x29, 0x03, 0x01, ...v, 0xF7];
-function readCurrent() {   // sequence reprise du depot de reference (communautaire, non verifiee)
-  if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
-  send(sx([0x7F, 0x62, 0x01, 0, 0, 0, 0]));
-  setTimeout(() => send(sx([0x7F, 0x60, 0x21, 0, 0, 0, 0])), 1000);
-  setTimeout(() => send([0xB0, 99, 63, 0xB0, 98, 0, 0xB0, 6, 1]), 2000);
-  setTimeout(() => send(sx([0x7F, 0x40, 0, 0, 0, 0, 0])), 3000);
-  setRecvHint(I18N.M().requestSent());
-}
-
 // ---- Edition directe : le tampon d'edition du synthe (patch en cours) suit les modifications de l'editeur.
 // Un parametre de la table MIDIMAP part en CC/NRPN ; les autres (matrice, tweaks...) renvoient le patch complet dans le tampon.
 // Rien n'est ecrit dans les memoires du synthe : un changement de patch sur le synthe efface le tampon.
@@ -380,6 +382,11 @@ function onSynthCC(d) {
   if (n === 0 || n === 32 || n === 1 || n === 64) return;
   applyFromSynth(MIDIMAP.fromCC(n, v), `CC ${n} = ${v}`);
 }
+function resendPatch() {   // bouton « Renvoyer au synthé » : envoie le patch affiche dans le tampon du synthe, meme si l'edition directe est decochee
+  const pt = curKey && patchOf(curKey); if (!pt) return;
+  if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
+  send(bufferMessage(pt)); bufKey = curKey; $('#lastMsg').textContent = I18N.M().liveBuffer(pt.name);
+}
 function liveSync(pt) {   // envoi du patch complet dans le tampon
   if (!liveOn() || !outPort || !pt) return;
   send(bufferMessage(pt)); bufKey = curKey; $('#lastMsg').textContent = I18N.M().liveBuffer(pt.name);
@@ -407,22 +414,6 @@ function askDialog(text, inputDefault) {   // sans champ : true/false ; avec cha
   });
 }
 const askConfirm = text => askDialog(text);
-async function duplicatePatch() {
-  const M = I18N.M();
-  const src = curKey; if (!src || src === 'CUR' || !store.patches[src]) { setRecvHint(M.selectBankPatchFirst()); return; }
-  const sm = src.match(/^([ABC])(\d+)$/), next = sm[1] + String(Math.min(127, +sm[2] + 1)).padStart(3, '0');
-  const ans = await askDialog(M.duplicateAsk(src, store.patches[src].name, next), next); if (ans === null) return;
-  const m = String(ans).trim().toUpperCase().match(/^([ABC])(\d{1,3})$/);
-  if (!m || +m[2] > 127) { setRecvHint(M.invalidSlot()); return; }
-  const dst = m[1] + String(+m[2]).padStart(3, '0'); if (dst === src) { setRecvHint(M.sameSrcDst()); return; }
-  if (store.patches[dst] && !await askConfirm(M.duplicateConfirm(dst, store.patches[dst].name, src, store.patches[src].name))) return;
-  const raw = Uint8Array.from(store.patches[src].raw); raw[11] = BANKS.indexOf(m[1]) + 1; raw[12] = +m[2];
-  if (store.patches[dst] && !orig[dst]) orig[dst] = Uint8Array.from(store.patches[dst].raw);
-  store.patches[dst] = { name: Codec.nameOf(raw), raw };
-  curBank = BANKS.indexOf(m[1]); renderBanks(); renderList(); selectKey(dst); persistSoon();
-  const li = document.querySelector(`#list li[data-key="${dst}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
-  setRecvHint(M.duplicateDone(src, dst));
-}
 const dumpAgeText = () => {
   if (!store.lastDump || isNaN(new Date(store.lastDump))) return I18N.M().noDumpRecorded();
   return null;
@@ -434,36 +425,39 @@ async function dumpTooOld() {   // true si le dernier dump a plus de 24 h (ou es
 let sending = false, cancelSend = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SEND_GAP_MS = 250;   // pause entre deux patchs (ecriture en memoire du synthe)
-async function updatePatch() {
-  if (sending) return;
-  const M = I18N.M();
-  if (!curKey || curKey === 'CUR' || !store.patches[curKey]) { setRecvHint(M.selectBankNotCurrent()); return; }
-  if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
-  if (await dumpTooOld()) {
-    const why = dumpAgeText() || M.dumpOver24h();
-    if (!await askConfirm(M.confirmSendOne(why, curKey, store.patches[curKey].name))) return;
-  }
-  const pt = store.patches[curKey]; send(Array.from(pt.raw));
-  setRecvHint(M.writtenToSynth(curKey, pt.name));
+const modifiedKeys = () => Object.keys(store.patches).filter(isMod).sort();
+function updateStoreBtn() {
+  const b = $('#btnStore'); if (!b || sending) return; const n = modifiedKeys().length;
+  b.textContent = I18N.M().btnStore + (n ? I18N.M().storeCount(n) : ''); b.disabled = !n;
 }
-async function updateAll() {
+// Enregistrer les patchs modifies : n'ecrit dans le synthe que les patchs qui different de la version connue du synthe (orig),
+// apres une copie .syx de ces versions ; chaque patch ecrit devient la nouvelle reference (il n'est plus « modifie »).
+async function storeModified() {
   if (sending) { cancelSend = true; return; }
-  const M = I18N.M();
-  const keys = Object.keys(store.patches).sort(); if (!keys.length) return;
+  const M = I18N.M(), keys = modifiedKeys();
+  if (!keys.length) { setRecvHint(M.storeNone()); return; }
   if (!outPort) { setRecvHint(M.chooseOutFirst()); return; }
-  const old = await dumpTooOld();
-  const why = old ? M.warningPrefix(dumpAgeText() || M.dumpOver24h()) : '';
-  if (!await askConfirm(M.confirmSendAll(why, keys.length, Math.ceil(keys.length * SEND_GAP_MS / 1000)))) return;
-  sending = true; cancelSend = false; const b = $('#btnUpdateAll'), label = b.textContent; b.classList.add('on');
+  const old = await dumpTooOld(), why = old ? M.warningPrefix(dumpAgeText() || M.dumpOver24h()) : '';
+  const list = keys.map(k => `${k} · ${store.patches[k].name}`).join('\n');
+  if (!await askConfirm(M.storeConfirm(why, keys.length, list, Math.ceil(keys.length * SEND_GAP_MS / 1000)))) return;
+  let bakPath = '';
+  if (window.api && window.api.writeBackup) {
+    const bak = new Uint8Array(keys.length * PATCH_LEN); keys.forEach((k, i) => bak.set(orig[k], i * PATCH_LEN));
+    const d = new Date(), p2 = x => String(x).padStart(2, '0');
+    const r = await window.api.writeBackup(`Mininova_avant-store_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.syx`, bak);
+    if (!r.ok) { setRecvHint(M.storeBackupFail(r.error)); return; } bakPath = r.path;
+  }
+  sending = true; cancelSend = false; const b = $('#btnStore'); b.classList.add('on');
   let i = 0;
   for (const k of keys) {
     if (cancelSend) break;
-    send(Array.from(store.patches[k].raw)); i++;
-    b.textContent = M.sendingProgress(i, keys.length); setRecvHint(M.writingToSynth(k, store.patches[k].name));
+    send(Array.from(store.patches[k].raw)); delete orig[k]; i++;
+    b.textContent = M.storeProgress(i, keys.length); setRecvHint(M.storeWriting(k, store.patches[k].name));
     await sleep(SEND_GAP_MS);
   }
-  sending = false; b.classList.remove('on'); b.textContent = label;
-  setRecvHint(cancelSend ? M.sendCancelled(i) : M.sendAllDone(i));
+  sending = false; b.classList.remove('on');
+  persist(); renderList(); updateRevert(); updateStoreBtn();
+  setRecvHint(cancelSend ? M.storeCancelled(i) : M.storeDone(i, bakPath));
 }
 
 function initLive() {
@@ -504,7 +498,7 @@ async function boot() {
   I18N.applyStatic(); updateLangToggle();
   initLive();
   $('#btnReceive').onclick = () => { recv.n = 0; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = I18N.M().waitingForDump(); setRecvHint(I18N.M().waitingHint()); clearTimeout(recv.timer); };
-  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnCurrent').onclick = readCurrent; $('#btnRevert').onclick = revertPatch; $('#btnUpdate').onclick = updatePatch; $('#btnDup').onclick = duplicatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
+  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnRevert').onclick = revertPatch; $('#btnResend').onclick = resendPatch; $('#btnStore').onclick = storeModified; $('#search').oninput = renderList;
   if (window.api) { const r = await window.api.readStore(); if (r.ok) { try { const n = loadStoreJson(r.text); const M = I18N.M(); $('#storeState').textContent = M.storeLoaded(n, r.path) + (loadWarn.length ? M.storeWarnings(loadWarn.length, loadWarn.slice(0, 3).join(' ; ')) : ''); } catch (e) { $('#storeState').textContent = I18N.M().storeUnreadable(e.message); } } else $('#storeState').textContent = I18N.M().storeNoFileYet(r.path); }
   dumpInfo(); renderTabs(); refreshAll(); const first = Object.keys(store.patches).sort()[0]; if (first) selectKey(first);
   initMidi();
