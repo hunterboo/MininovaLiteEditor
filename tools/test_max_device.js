@@ -1,6 +1,6 @@
 'use strict';
 /* Verification hors Max du device genere : structure du .amxd + simulation du code v8 (aller-retour MIDI sur les controles, lecture du JSON).
-   Usage : node tools/test_max_device.js max-device/Mininova_LiteControler_v3.amxd */
+   Usage : node tools/test_max_device.js max-device/Mininova_LiteControler_v4.amxd */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 global.window = global;
 const R = p => path.join(__dirname, '..', 'renderer', p);
@@ -32,9 +32,11 @@ const call = (f, ...a) => vm.runInContext(`${f}`, sandbox)(...a);
 // patch fictif : valeurs aleatoires dans les bornes de chaque controle mappe
 const raw = new Uint8Array(526); raw.set([0xF0, 0, 0x20, 0x29, 3, 1, 0x7F, 1, 1, 9, 4, 1, 5, 0, 0x2A]); raw[525] = 0xF7; let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const p of C.P) { if (!MM.M[p.id]) continue; const b = C.bounds(p); C.put(p, raw, Math.round(b.lo + rnd() * (b.hi - b.lo)), true); }
-sandbox.__json = { patches: { A005: C.toObj(raw) } };
+sandbox.__json = { lastDump: '2026-12-02T17:49:28.000Z', patches: { A005: C.toObj(raw) } };
 sandbox.this = sandbox; vm.runInContext('this.patcher = patcher;', sandbox);
 call('loadbang'); call('show', 0, 5);
+const lab = ctx.out.filter(o => o[0] === 4).map(o => o[2]).pop(); if (!/^Données dumpées au 0?2\/12\/26$/.test(lab || '')) ko('date du dump : ' + lab); else ok('date du dump : ' + lab);
+if (pj.boxes.some(b => b.box.varname === 'btnjson')) ko('bouton JSON encore present');
 // lecture du JSON -> affichage
 let n = 0, miss = 0; const ctl = vm.runInContext('CTL', sandbox);
 ctl.forEach((c, i) => { const p = C.P.find(q => q.id && MM.M[q.id] && C.LAYOUT.find(l => l.p === q).path.join('::') === c[10]); const exp = C.get(p, raw); const got = ctx.sets[c[0]]; if (got === undefined) { miss++; return; } if (got !== exp) { ko(`JSON ${p.id}: attendu ${exp}, obtenu ${got}`); } else n++; });

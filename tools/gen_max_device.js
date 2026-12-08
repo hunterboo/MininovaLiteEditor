@@ -1,13 +1,13 @@
 'use strict';
 /* Genere max-device/Mininova_LiteControler_<version>.amxd (device Max for Live MIDI, onglets, ~385 controles)
    a partir de renderer/params.js + codec.js + midimap.js (une seule source pour l'editeur et le device).
-   Usage : node tools/gen_max_device.js [version]   (defaut : v3)                                              */
+   Usage : node tools/gen_max_device.js [version]   (defaut : v4)                                              */
 const fs = require('fs'), path = require('path');
 global.window = global;
 const R = p => path.join(__dirname, '..', 'renderer', p);
 require(R('params.js')); const Codec = require(R('codec.js')); require(R('midimap.js'));
 const C = Codec, MM = global.MIDIMAP;
-const VERSION = process.argv[2] || 'v3', OUT = path.join(__dirname, '..', 'max-device', `Mininova_LiteControler_${VERSION}.amxd`);
+const VERSION = process.argv[2] || 'v4', OUT = path.join(__dirname, '..', 'max-device', `Mininova_LiteControler_${VERSION}.amxd`);
 
 // ---------------------------------------------------------------- inventaire des controles (ordre de l'editeur)
 const ctls = [];
@@ -108,13 +108,13 @@ TABS.forEach(([tname, secs], t) => {
   tabNames.push(names);
 });
 
-// ---- en-tete : onglets, nom du patch, etat, canal, bouton JSON
+// ---- en-tete : onglets, nom du patch, etat, date du dump, canal
 const tabId = add({ maxclass: 'live.tab', numinlets: 1, numoutlets: 3, outlettype: ['', '', 'float'], parameter_enable: 1, varname: 'tabs', fontsize: 9, num_lines_patching: 1, num_lines_presentation: 1, saved_attribute_attributes: vo('Onglets', 'Onglets', { parameter_enum: TABS.map(t => t[0]), parameter_mmax: TABS.length - 1, parameter_type: 2 }), presentation: 1, presentation_rect: [MARG, 2, TABS.length * 84, 20], patching_rect: patchRect(200, 20) });
 const nameId = add({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: 13, fontface: 1, text: '—', textcolor: WHITE, presentation: 1, presentation_rect: [TABS.length * 84 + 14, 2, 330, 20], patching_rect: patchRect(200, 20) });
-const statId = add({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: 9, text: 'Mininova LiteControler ' + VERSION, textcolor: [0.7, 0.85, 1, 1], presentation: 1, presentation_rect: [TABS.length * 84 + 350, 5, 640, 14], patching_rect: patchRect(200, 20) });
+const statId = add({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: 9, text: 'Mininova LiteControler ' + VERSION, textcolor: [0.7, 0.85, 1, 1], presentation: 1, presentation_rect: [TABS.length * 84 + 350, 5, W - 330 - 8 - (TABS.length * 84 + 350), 14], patching_rect: patchRect(200, 20) });
 const chLab = add({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: 9, text: 'Canal', textcolor: WHITE, presentation: 1, presentation_rect: [W - 160, 5, 34, 14], patching_rect: patchRect(40, 20) });
 const chMenu = add({ maxclass: 'live.menu', numinlets: 1, numoutlets: 3, outlettype: ['', '', 'float'], activebgcolor: [0, 0, 0, 1], bordercolor: [0, 0.568627, 0.831373, 1], focusbordercolor: [1, 1, 1, 1], textcolor: WHITE, parameter_enable: 1, varname: 'midich', saved_attribute_attributes: Object.assign(savedColors({ activebgcolor: 1, bordercolor: 1, focusbordercolor: 1, textcolor: 1 }), vo('Canal MIDI', 'Canal', { parameter_visible: 1, parameter_enum: Array.from({ length: 16 }, (_, i) => String(i + 1)), parameter_mmax: 15, parameter_type: 2 })), presentation: 1, presentation_rect: [W - 124, 3, 44, 18], patching_rect: patchRect(50, 20) });
-const btn = add({ maxclass: 'live.text', numinlets: 1, numoutlets: 2, outlettype: ['', ''], parameter_enable: 1, varname: 'btnjson', text: 'JSON...', saved_attribute_attributes: vo('Charger JSON', 'JSON', { parameter_enum: ['val1', 'val2'], parameter_mmax: 1, parameter_type: 2 }), presentation: 1, presentation_rect: [W - 74, 3, 68, 18], patching_rect: patchRect(60, 20) });
+const dumpId = add({ maxclass: 'comment', numinlets: 1, numoutlets: 0, fontname: 'Arial', fontsize: 9, text: 'Données dumpées : —', textcolor: [1, 0.85, 0.5, 1], presentation: 1, presentation_rect: [W - 330, 5, 166, 14], patching_rect: patchRect(160, 20) });
 
 // ---- logique
 const code = fs.readFileSync(path.join(__dirname, 'max_device.tpl.js'), 'utf-8');
@@ -127,25 +127,21 @@ const ctlRows = ctls.map((c, i) => {
 const js = code.replace('__CTL__', JSON.stringify(ctlRows)).replace('__ENUMS__', JSON.stringify(enumList)).replace('__TABS__', JSON.stringify(tabNames)).replace('__BUILD__', 'build ' + new Date().toISOString().slice(5, 16).replace('T', ' '));
 new Function('inlets', 'outlets', 'outlet', 'Dict', 'Task', js.replace(/^inlets = 1;\noutlets = 4;/m, ''));   // controle de syntaxe
 
-const vm = add({ maxclass: 'v8.codebox', filename: '', numinlets: 1, numoutlets: 4, outlettype: ['', '', '', ''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [40, 120, 700, 220], code: js });
+const vm = add({ maxclass: 'v8.codebox', filename: '', numinlets: 1, numoutlets: 5, outlettype: ['', '', '', '', ''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [40, 120, 700, 220], code: js });
 const midiin = add({ maxclass: 'newobj', text: 'midiin', numinlets: 1, numoutlets: 1, outlettype: [''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [40, 40, 50, 20] });
 const midiout = add({ maxclass: 'newobj', text: 'midiout', numinlets: 1, numoutlets: 0, fontname: 'Arial Bold', fontsize: 10, patching_rect: [40, 380, 55, 20] });
 const lb = add({ maxclass: 'newobj', text: 'loadbang', numinlets: 1, numoutlets: 1, outlettype: ['bang'], fontname: 'Arial Bold', fontsize: 10, patching_rect: [200, 40, 60, 20] });
 const thisp = add({ maxclass: 'newobj', text: 'thispatcher', numinlets: 1, numoutlets: 2, outlettype: ['', ''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [560, 380, 80, 20] });
 const pTab = add({ maxclass: 'newobj', text: 'prepend tab', numinlets: 2, numoutlets: 1, outlettype: [''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [300, 40, 80, 20] });
 const pCh = add({ maxclass: 'newobj', text: 'prepend chan', numinlets: 2, numoutlets: 1, outlettype: [''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [400, 40, 90, 20] });
-const sel = add({ maxclass: 'newobj', text: 'sel 1', numinlets: 2, numoutlets: 2, outlettype: ['bang', ''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [500, 40, 40, 20] });
-const od = add({ maxclass: 'newobj', text: 'opendialog', numinlets: 1, numoutlets: 2, outlettype: ['', 'bang'], fontname: 'Arial Bold', fontsize: 10, patching_rect: [560, 40, 80, 20] });
-const pLoad = add({ maxclass: 'newobj', text: 'prepend load', numinlets: 2, numoutlets: 1, outlettype: [''], fontname: 'Arial Bold', fontsize: 10, patching_rect: [660, 40, 90, 20] });
 
 link(midiin, 0, midiout, 0);       // passage integral des donnees MIDI (comme la V.2)
 link(midiin, 0, vm, 0);            // decodage des CC/NRPN/PC recus
 link(lb, 0, vm, 0);
 link(tabId, 0, pTab, 0); link(pTab, 0, vm, 0);
 link(chMenu, 0, pCh, 0); link(pCh, 0, vm, 0);
-link(btn, 0, sel, 0); link(sel, 0, od, 0); link(od, 0, pLoad, 0); link(pLoad, 0, vm, 0);
 prependIds.forEach(p => link(p, 0, vm, 0));
-link(vm, 0, midiout, 0); link(vm, 1, nameId, 0); link(vm, 2, statId, 0); link(vm, 3, thisp, 0);
+link(vm, 0, midiout, 0); link(vm, 1, nameId, 0); link(vm, 2, statId, 0); link(vm, 3, thisp, 0); link(vm, 4, dumpId, 0);
 
 // ---------------------------------------------------------------- verifications structurelles
 const ids = new Set(boxes.map(b => b.box.id)); if (ids.size !== boxes.length) throw new Error('ids dupliques');
