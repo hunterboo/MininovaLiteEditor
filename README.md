@@ -13,7 +13,7 @@ It is not intended for use within a DAW.
 
 ## Features (v0.23)
 - Receives synth dumps (SysEx); supports .syx file import/export.
-- Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\MininovaProto\MininovaPatchs.json`
+- Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\Mininova Editor Lite\MininovaPatchs.json`
 - Decodes 504 parameters per patch (from 526-byte SysEx format); all are displayed and editable.
 - "Update Patch" / "Update All Patches" functions (based on the JSON data).
 - Patch duplication and "revert" (undo) functionality.
@@ -21,7 +21,7 @@ It is not intended for use within a DAW.
 - **Live edit**: every change is sent to the synth's edit buffer (CC/NRPN, or the full patch for parameters outside the MIDI table), so you hear it immediately (choosing a patch in the list also sends Bank Select + Program Change); nothing is stored in the synth until you save. The status line shows the message sent (`?` = table entry still to be verified). Incoming CC/NRPN from the synth (front-panel knobs) update the matching controls without sending anything back.
 
 ## Max for Live device
-`max-device/Mininova_LiteControler_v3.amxd`: tabbed device (385 controls) that follows the synth and edits the current patch. See `max-device/README.md`. Attached to each release with the Windows zip.
+`max-device/Mininova_LiteControler_v4.amxd`: tabbed device (385 controls) that follows the synth and edits the current patch. See `max-device/README.md`. Attached to each release with the Windows zip.
 
 ## Structure
 - `main.js`: Main Electron process (handles windows, IPC, and disk/MIDI access).
@@ -46,7 +46,7 @@ Application Windows (Electron) de remplacement pour le Novation Mininova Editor 
 
 ## Fonctionnalités (v0.23)
 - Réception des dumps du synthé (SysEx), import/export .syx
-- Stockage JSON partagé lisible et éditable : `%APPDATA%\MininovaProto\MininovaPatchs.json`
+- Stockage JSON partagé lisible et éditable : `%APPDATA%\Mininova Editor Lite\MininovaPatchs.json`
 - 504 paramètres décodés par patch (format sysex 526 octets), tous affichés et éditables
 - Update Patch / Update All Patches (le JSON fait référence)
 - Duplication de patch, retour arrière (revert)

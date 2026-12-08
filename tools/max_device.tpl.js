@@ -1,17 +1,17 @@
 // Mininova LiteControler - device complet a onglets (genere par tools/gen_max_device.js : ne pas editer a la main)
 // Entree 0 : octets bruts de [midiin] (decodage seul : le passage des donnees est assure par la ligne midiin -> midiout)
-//           messages : u <index> <valeur> (controle utilise) | tab <n> | chan <1..16> | load [chemin] | loadbang
-// Sorties : 0 = octets MIDI vers [midiout] ; 1 = nom du patch (set) ; 2 = etat (set) ; 3 = thispatcher (script hide/show)
+//           messages : u <index> <valeur> (controle utilise) | tab <n> | chan <1..16> | loadbang
+// Sorties : 0 = octets MIDI vers [midiout] ; 1 = nom du patch (set) ; 2 = etat (set) ; 3 = thispatcher (script hide/show) ; 4 = date du dump (set)
 inlets = 1;
-outlets = 4;
+outlets = 5;
 
 var CTL = __CTL__;        // [nom, kind(0 potard,1 menu,2 case), lo, hi, add, special, flagAdd, cc, nrpnMsb, nrpnLsb, chemin JSON, enum#]
 var ENUMS = __ENUMS__;
 var TABS = __TABS__;      // [[noms des objets de l'onglet], ...]
-var DEFAULT_PATHS = ["~/AppData/Roaming/MininovaProto/MininovaPatchs.json"];
+var DEFAULT_PATHS = ["~/AppData/Roaming/Mininova Editor Lite/MininovaPatchs.json"];
 
 var BUILD = "__BUILD__";
-var ch = 0, curTab = 0, bank = 0, curKey = "", dict = null, jsonPath = "", inited = false;
+var ch = 0, curTab = 0, bank = 0, curKey = "", dict = null, jsonPath = "", inited = false, lastLoad = 0;
 var byCC = {}, byNRPN = {};
 var rs = 0, d1 = 0, cnt = 0, need = 2, inSysex = false, nMsb = -1, nLsb = -1;
 var objs = {};
@@ -30,6 +30,7 @@ function ui(i) {
 }
 function setUI(i, v) { var o = ui(i); if (o) o.message("set", v); }   // "set" : pas de sortie, donc aucun renvoi MIDI
 function status(t) { outlet(2, "set", t); }
+function pad2(n) { n = String(n); return n.length < 2 ? "0" + n : n; }
 function pad3(n) { n = String(n); while (n.length < 3) n = "0" + n; return n; }
 
 // ---- decodage MIDI recu
@@ -48,7 +49,7 @@ function msg_int(b) {
 function handle(st, a, b) {
     if ((st & 15) !== ch) return;
     var t = st & 0xF0;
-    if (t === 0xC0) { show(bank, a); return; }
+    if (t === 0xC0) { if (new Date().getTime() - lastLoad > 10000) { curKey = ""; load(); } show(bank, a); return; }
     if (t !== 0xB0) return;
     if (a === 32) { if (b >= 1 && b <= 3) bank = b - 1; return; }
     if (a === 99) { nMsb = b; return; }
@@ -118,19 +119,33 @@ function show(b, n) {
     }
     status(curKey + " : " + c0 + " valeurs lues");
 }
+function dumpLabel() {
+    var t = null;
+    try { t = dict.get("lastDump"); } catch (e) { t = null; }
+    if (typeof t !== "string" || t.length < 10) return "Donn\u00e9es dump\u00e9es : date inconnue";
+    var d = null;
+    try { d = new Date(t); } catch (e) { d = null; }
+    var dd, mm, yy;
+    if (d && !isNaN(d.getTime())) { dd = pad2(d.getDate()); mm = pad2(d.getMonth() + 1); yy = pad2(d.getFullYear() % 100); }
+    else { dd = t.substr(8, 2); mm = t.substr(5, 2); yy = t.substr(2, 2); }
+    return "Donn\u00e9es dump\u00e9es au " + dd + "/" + mm + "/" + yy;
+}
 function load() {
-    var p = Array.prototype.slice.call(arguments).join(" ");
-    var cands = p ? [p] : DEFAULT_PATHS, ok = false;
-    for (var i = 0; i < cands.length && !ok; i++) {
+    var ok = false;
+    for (var i = 0; i < DEFAULT_PATHS.length && !ok; i++) {
         try {
             var d = new Dict();
-            d.import_json(cands[i]);
+            d.import_json(DEFAULT_PATHS[i]);
             var ks = d.getkeys("patches");
-            if (ks !== null && ks !== undefined) { dict = d; jsonPath = cands[i]; ok = true; }
+            if (ks !== null && ks !== undefined) { dict = d; jsonPath = DEFAULT_PATHS[i]; ok = true; }
         } catch (e) { }
     }
-    if (ok) { var n = dict.getkeys("patches"); status(BUILD + " | JSON charge : " + (typeof n === "string" ? 1 : n.length) + " patchs"); if (curKey) show("ABC".indexOf(curKey.charAt(0)), parseInt(curKey.substring(1), 10)); }
-    else status("JSON introuvable : cliquez sur JSON... pour le choisir");
+    lastLoad = new Date().getTime();
+    if (ok) {
+        var n = dict.getkeys("patches"); status(BUILD + " | JSON charge : " + (typeof n === "string" ? 1 : n.length) + " patchs");
+        outlet(4, "set", dumpLabel());
+        if (curKey) show("ABC".indexOf(curKey.charAt(0)), parseInt(curKey.substring(1), 10));
+    } else { status("JSON introuvable : " + DEFAULT_PATHS[0] + " (lancez l'editeur Mininova et recuperez les patchs)"); outlet(4, "set", "Donn\u00e9es dump\u00e9es : aucune"); }
 }
 function init() {
     if (inited) return; inited = true;
