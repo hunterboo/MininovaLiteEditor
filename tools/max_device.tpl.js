@@ -8,7 +8,7 @@ outlets = 5;
 var CTL = __CTL__;        // [nom, kind(0 potard,1 menu,2 case), lo, hi, add, special, flagAdd, cc, nrpnMsb, nrpnLsb, chemin JSON, enum#]
 var ENUMS = __ENUMS__;
 var TABS = __TABS__;      // [[noms des objets de l'onglet], ...]
-var DEFAULT_PATHS = ["~/AppData/Roaming/MininovaProto/MininovaPatchs.json"];
+var DEFAULT_PATHS = ["~/AppData/Roaming/Mininova Editor Lite/MininovaPatchs.json"];
 
 var BUILD = "__BUILD__";
 var ch = 0, curTab = 0, bank = 0, curKey = "", dict = null, jsonPath = "", inited = false, lastLoad = 0;

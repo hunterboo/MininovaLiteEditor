@@ -9,7 +9,7 @@ Osc · Filtres · Env 3-6 · LFO · FX 1 · FX 2 · Arp / Gator · Vocoder — *
 ## Use
 1. Put the device on a MIDI track whose **input is the Mininova** (to receive Program Change and front-panel knob moves) and whose **output goes to the Mininova**.
 2. Pick the same **MIDI channel** as the synth (default 1).
-3. **Patch initialisation**: on every Program Change (Bank Select CC32 = 1/2/3 → A/B/C), the controls are set from the editor JSON `%APPDATA%\MininovaProto\MininovaPatchs.json`. The file is re-read at start-up and, when older than 10 s, at the next Program Change, so it follows the editor. The header shows **"Données dumpées au dd/mm/yy"** (the `lastDump` date stored by the editor). There is no file picker: if the file is missing, the status line says so — launch the editor and fetch the patches.
+3. **Patch initialisation**: on every Program Change (Bank Select CC32 = 1/2/3 → A/B/C), the controls are set from the editor JSON `%APPDATA%\Mininova Editor Lite\MininovaPatchs.json`. The file is re-read at start-up and, when older than 10 s, at the next Program Change, so it follows the editor. The header shows **"Données dumpées au dd/mm/yy"** (the `lastDump` date stored by the editor). There is no file picker: if the file is missing, the status line says so — launch the editor and fetch the patches.
 4. Moving a control sends CC/NRPN to the synth edit buffer; moving a knob on the synth updates the control (no MIDI loop: the controls are updated with `set`, which does not output).
 
 All incoming MIDI is passed through unchanged (notes, etc.).

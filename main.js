@@ -2,8 +2,15 @@ const { app, BrowserWindow, ipcMain, dialog, session, Menu } = require('electron
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(app.getPath('appData'), 'MininovaProto');   // meme dossier que le VST et le device Max
+// Dossier de donnees unique : %APPDATA%\Mininova Editor Lite (partage avec le device Max). L'ancien dossier MininovaProto n'est plus utilise.
+const DATA_DIR = path.join(app.getPath('appData'), 'Mininova Editor Lite');
 const JSON_FILE = path.join(DATA_DIR, 'MininovaPatchs.json');
+// migration unique : si le nouveau fichier n'existe pas encore, on y COPIE (sans jamais y reecrire) la base de l'ancien dossier
+try {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const OLD = path.join(app.getPath('appData'), 'MininovaProto', 'MininovaPatchs.json');
+  if (!fs.existsSync(JSON_FILE) && fs.existsSync(OLD)) fs.copyFileSync(OLD, JSON_FILE);
+} catch (e) { /* sans gravite : l'appli repartira d'une base vide */ }
 let wroteOnce = false;
 
 function createWindow() {

@@ -13,7 +13,7 @@ It is not intended for use within a DAW.
 
 ## Features (v0.23)
 - Receives synth dumps (SysEx); supports .syx file import/export.
-- Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\MininovaProto\MininovaPatchs.json`
+- Uses a shared, human-readable/editable JSON file for storage: `%APPDATA%\Mininova Editor Lite\MininovaPatchs.json`
 - Decodes 504 parameters per patch (from 526-byte SysEx format); all are displayed and editable.
 - "Update Patch" / "Update All Patches" functions (based on the JSON data).
 - Patch duplication and "revert" (undo) functionality.
@@ -46,7 +46,7 @@ Application Windows (Electron) de remplacement pour le Novation Mininova Editor 
 
 ## Fonctionnalités (v0.23)
 - Réception des dumps du synthé (SysEx), import/export .syx
-- Stockage JSON partagé lisible et éditable : `%APPDATA%\MininovaProto\MininovaPatchs.json`
+- Stockage JSON partagé lisible et éditable : `%APPDATA%\Mininova Editor Lite\MininovaPatchs.json`
 - 504 paramètres décodés par patch (format sysex 526 octets), tous affichés et éditables
 - Update Patch / Update All Patches (le JSON fait référence)
 - Duplication de patch, retour arrière (revert)
