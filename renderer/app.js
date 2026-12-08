@@ -5,7 +5,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 
 // ---------------------------------------------------------------- parametres
 const { P, byId } = Codec;
-const APP_VERSION = '0.23';
+const APP_VERSION = '0.23.1';
 const PATCH_LEN = 526;
 const TYPE_BY_KEY = { 'Filtres:Routage': 'rout',
   'Oscillateurs:Oscillateur 1': 'osc', 'Oscillateurs:Oscillateur 2': 'osc', 'Oscillateurs:Oscillateur 3': 'osc',
@@ -341,13 +341,24 @@ async function initMidi() {
 }
 const send = bytes => { if (outPort) outPort.send(bytes); };
 const sx = v => [0xF0, 0x00, 0x20, 0x29, 0x03, 0x01, ...v, 0xF7];
-function readCurrent() {   // sequence reprise du depot de reference (communautaire, non verifiee)
+// Lecture du patch courant : requete observee (MidiView) lors d'une lecture par NovaEditor de Novation :
+// F0 00 20 29 03 01 7F 20 00 09 04 00 01 00 F7 -> dump de 526 octets (en-tete 7F 00 00 09 04 00 00 00 2A) environ 1 s plus tard.
+// Si rien n'arrive apres 2,5 s, repli sur l'ancienne sequence (communautaire, non verifiee).
+const REQ_CURRENT = sx([0x7F, 0x20, 0x00, 0x09, 0x04, 0x00, 0x01, 0x00]);
+let curTimer = null;
+function readCurrent() {
   if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
-  send(sx([0x7F, 0x62, 0x01, 0, 0, 0, 0]));
-  setTimeout(() => send(sx([0x7F, 0x60, 0x21, 0, 0, 0, 0])), 1000);
-  setTimeout(() => send([0xB0, 99, 63, 0xB0, 98, 0, 0xB0, 6, 1]), 2000);
-  setTimeout(() => send(sx([0x7F, 0x40, 0, 0, 0, 0, 0])), 3000);
+  const n0 = recv.n; clearTimeout(curTimer);
+  send(REQ_CURRENT);
   setRecvHint(I18N.M().requestSent());
+  curTimer = setTimeout(() => {
+    if (recv.n !== n0) return;   // un dump est arrive : rien a faire
+    send(sx([0x7F, 0x62, 0x01, 0, 0, 0, 0]));
+    setTimeout(() => send(sx([0x7F, 0x60, 0x21, 0, 0, 0, 0])), 1000);
+    setTimeout(() => send([0xB0, 99, 63, 0xB0, 98, 0, 0xB0, 6, 1]), 2000);
+    setTimeout(() => send(sx([0x7F, 0x40, 0, 0, 0, 0, 0])), 3000);
+    setRecvHint(I18N.M().requestFallback());
+  }, 2500);
 }
 
 // ---- Edition directe : le tampon d'edition du synthe (patch en cours) suit les modifications de l'editeur.
