@@ -5,7 +5,7 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 
 // ---------------------------------------------------------------- parametres
 const { P, byId } = Codec;
-const APP_VERSION = '0.23.1';
+const APP_VERSION = '0.24.0';
 const PATCH_LEN = 526;
 const TYPE_BY_KEY = { 'Filtres:Routage': 'rout',
   'Oscillateurs:Oscillateur 1': 'osc', 'Oscillateurs:Oscillateur 2': 'osc', 'Oscillateurs:Oscillateur 3': 'osc',
@@ -158,7 +158,7 @@ const isMod = k => { const o = orig[k], pt = k && patchOf(k); return !!(o && pt 
 function updateRevert() {
   const mod = isMod(curKey);
   const li = curKey && document.querySelector(`#list li[data-key="${curKey}"]`); if (li) li.classList.toggle('mod', mod);
-  $('#btnRevert').style.visibility = mod ? 'visible' : 'hidden'; $('#pname').classList.toggle('mod', mod);
+  $('#headBtns').style.visibility = mod ? 'visible' : 'hidden'; $('#pname').classList.toggle('mod', mod);
 }
 function revertPatch() {
   const o = orig[curKey], pt = patchOf(curKey); if (!o || !pt) return;
@@ -341,26 +341,6 @@ async function initMidi() {
 }
 const send = bytes => { if (outPort) outPort.send(bytes); };
 const sx = v => [0xF0, 0x00, 0x20, 0x29, 0x03, 0x01, ...v, 0xF7];
-// Lecture du patch courant : requete observee (MidiView) lors d'une lecture par NovaEditor de Novation :
-// F0 00 20 29 03 01 7F 20 00 09 04 00 01 00 F7 -> dump de 526 octets (en-tete 7F 00 00 09 04 00 00 00 2A) environ 1 s plus tard.
-// Si rien n'arrive apres 2,5 s, repli sur l'ancienne sequence (communautaire, non verifiee).
-const REQ_CURRENT = sx([0x7F, 0x20, 0x00, 0x09, 0x04, 0x00, 0x01, 0x00]);
-let curTimer = null;
-function readCurrent() {
-  if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
-  const n0 = recv.n; clearTimeout(curTimer);
-  send(REQ_CURRENT);
-  setRecvHint(I18N.M().requestSent());
-  curTimer = setTimeout(() => {
-    if (recv.n !== n0) return;   // un dump est arrive : rien a faire
-    send(sx([0x7F, 0x62, 0x01, 0, 0, 0, 0]));
-    setTimeout(() => send(sx([0x7F, 0x60, 0x21, 0, 0, 0, 0])), 1000);
-    setTimeout(() => send([0xB0, 99, 63, 0xB0, 98, 0, 0xB0, 6, 1]), 2000);
-    setTimeout(() => send(sx([0x7F, 0x40, 0, 0, 0, 0, 0])), 3000);
-    setRecvHint(I18N.M().requestFallback());
-  }, 2500);
-}
-
 // ---- Edition directe : le tampon d'edition du synthe (patch en cours) suit les modifications de l'editeur.
 // Un parametre de la table MIDIMAP part en CC/NRPN ; les autres (matrice, tweaks...) renvoient le patch complet dans le tampon.
 // Rien n'est ecrit dans les memoires du synthe : un changement de patch sur le synthe efface le tampon.
@@ -391,6 +371,11 @@ function onSynthCC(d) {
   if (n === 0 || n === 32 || n === 1 || n === 64) return;
   applyFromSynth(MIDIMAP.fromCC(n, v), `CC ${n} = ${v}`);
 }
+function resendPatch() {   // bouton « Renvoyer au synthé » : envoie le patch affiche dans le tampon du synthe, meme si l'edition directe est decochee
+  const pt = curKey && patchOf(curKey); if (!pt) return;
+  if (!outPort) { setRecvHint(I18N.M().chooseOutFirst()); return; }
+  send(bufferMessage(pt)); bufKey = curKey; $('#lastMsg').textContent = I18N.M().liveBuffer(pt.name);
+}
 function liveSync(pt) {   // envoi du patch complet dans le tampon
   if (!liveOn() || !outPort || !pt) return;
   send(bufferMessage(pt)); bufKey = curKey; $('#lastMsg').textContent = I18N.M().liveBuffer(pt.name);
@@ -418,22 +403,6 @@ function askDialog(text, inputDefault) {   // sans champ : true/false ; avec cha
   });
 }
 const askConfirm = text => askDialog(text);
-async function duplicatePatch() {
-  const M = I18N.M();
-  const src = curKey; if (!src || src === 'CUR' || !store.patches[src]) { setRecvHint(M.selectBankPatchFirst()); return; }
-  const sm = src.match(/^([ABC])(\d+)$/), next = sm[1] + String(Math.min(127, +sm[2] + 1)).padStart(3, '0');
-  const ans = await askDialog(M.duplicateAsk(src, store.patches[src].name, next), next); if (ans === null) return;
-  const m = String(ans).trim().toUpperCase().match(/^([ABC])(\d{1,3})$/);
-  if (!m || +m[2] > 127) { setRecvHint(M.invalidSlot()); return; }
-  const dst = m[1] + String(+m[2]).padStart(3, '0'); if (dst === src) { setRecvHint(M.sameSrcDst()); return; }
-  if (store.patches[dst] && !await askConfirm(M.duplicateConfirm(dst, store.patches[dst].name, src, store.patches[src].name))) return;
-  const raw = Uint8Array.from(store.patches[src].raw); raw[11] = BANKS.indexOf(m[1]) + 1; raw[12] = +m[2];
-  if (store.patches[dst] && !orig[dst]) orig[dst] = Uint8Array.from(store.patches[dst].raw);
-  store.patches[dst] = { name: Codec.nameOf(raw), raw };
-  curBank = BANKS.indexOf(m[1]); renderBanks(); renderList(); selectKey(dst); persistSoon();
-  const li = document.querySelector(`#list li[data-key="${dst}"]`); if (li) li.scrollIntoView({ block: 'nearest' });
-  setRecvHint(M.duplicateDone(src, dst));
-}
 const dumpAgeText = () => {
   if (!store.lastDump || isNaN(new Date(store.lastDump))) return I18N.M().noDumpRecorded();
   return null;
@@ -515,7 +484,7 @@ async function boot() {
   I18N.applyStatic(); updateLangToggle();
   initLive();
   $('#btnReceive').onclick = () => { recv.n = 0; recv.on = true; $('#btnReceive').classList.add('on'); $('#btnReceive').textContent = I18N.M().waitingForDump(); setRecvHint(I18N.M().waitingHint()); clearTimeout(recv.timer); };
-  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnCurrent').onclick = readCurrent; $('#btnRevert').onclick = revertPatch; $('#btnUpdate').onclick = updatePatch; $('#btnDup').onclick = duplicatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
+  $('#btnImport').onclick = importSyx; $('#btnExport').onclick = exportSyx; $('#btnRevert').onclick = revertPatch; $('#btnResend').onclick = resendPatch; $('#btnUpdate').onclick = updatePatch; $('#btnUpdateAll').onclick = updateAll; $('#search').oninput = renderList;
   if (window.api) { const r = await window.api.readStore(); if (r.ok) { try { const n = loadStoreJson(r.text); const M = I18N.M(); $('#storeState').textContent = M.storeLoaded(n, r.path) + (loadWarn.length ? M.storeWarnings(loadWarn.length, loadWarn.slice(0, 3).join(' ; ')) : ''); } catch (e) { $('#storeState').textContent = I18N.M().storeUnreadable(e.message); } } else $('#storeState').textContent = I18N.M().storeNoFileYet(r.path); }
   dumpInfo(); renderTabs(); refreshAll(); const first = Object.keys(store.patches).sort()[0]; if (first) selectKey(first);
   initMidi();
